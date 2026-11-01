@@ -176,7 +176,8 @@ namespace Gobang
         public float V(int[,] board,float v,int lastPlace_i,int lastPlace_j)
         {
             float sum_v=0F;
-            var extraction=GetExtraction(board,lastPlace_i,lastPlace_j);
+            List<int>[] extraction;
+            GetExtraction(board,lastPlace_i,lastPlace_j,out extraction);
             for(int i = 0; i < 4; i++)
             {
                 var array=extraction[i];
@@ -203,9 +204,9 @@ namespace Gobang
         /// <param name="lastPlace_i">i</param>
         /// <param name="lastPlace_j">j</param>
         /// <returns></returns>
-        private List<int>[] GetExtraction(int[,] board,int lastPlace_i,int lastPlace_j)
+        public void GetExtraction(in int[,] board,int lastPlace_i,int lastPlace_j,out List<int>[] extraction)
         {
-            List<int>[] extraction=new List<int>[4];
+            extraction=new List<int>[4];
             for(int i = 0; i < 4; i++)
             {
                 extraction[i]=[2];
@@ -233,14 +234,13 @@ namespace Gobang
             {
                 list.Add(2);
             }
-            return extraction;
         }
         /// <summary>
         /// 计算最优解
         /// </summary>
         /// <param name="gobang">局面状态</param>
         /// <returns></returns>
-        public (int,int) Calculate(Gobang gobang)
+        public (int,int) Calculate(in Gobang gobang)
         {
             float v_base=0.0F;
             int[,] board=new int[13,13];
@@ -251,12 +251,15 @@ namespace Gobang
                 board=Gobang.Place(steps[i].i,steps[i].j,board,color);
                 v_base+=V(board,v_base,steps[i].i,steps[i].j);
             }
-            var nextBoard=GetNextBoard(gobang.board,gobang.lastPlacei,gobang.lastPlacej,-gobang.now_player);
+            List<(int LastPlaceI,int LastPlaceJ,float Weight)> nextBoard;
+            GetNextBoard(gobang.board,gobang.lastPlacei,gobang.lastPlacej,out nextBoard);
             float alpha=-50000F,beta=50000F;
             int maxI=-1,maxJ=-1;
             foreach(var item in nextBoard)
             {
-                var v=Search(item.Board,alpha,beta,false,v_base,item.LastPlaceI,item.LastPlaceJ,0);
+                board[item.LastPlaceI,item.LastPlaceJ]=maxPlayer;
+                var v=Search(board,alpha,beta,false,v_base,item.LastPlaceI,item.LastPlaceJ,0);
+                board[item.LastPlaceI,item.LastPlaceJ]=0;
                 if (v > alpha)
                 {
                     maxI=item.LastPlaceI;
@@ -278,12 +281,11 @@ namespace Gobang
         /// <param name="lastPlaceJ">上一步j</param>
         /// <param name="color">本步放置棋子颜色(-1或1)</param>
         /// <returns></returns>
-        private List<(int[,] Board,int LastPlaceI,int LastPlaceJ,float Weight)> GetNextBoard(
-            int[,] _board,int lastPlaceI,int lastPlaceJ,int color
+        private void GetNextBoard(
+            in int[,] board,int lastPlaceI,int lastPlaceJ,out List<(int LastPlaceI,int LastPlaceJ,float Weight)> boards
         )
         {
-            int[,] board=(int[,])_board.Clone();
-            List<(int[,] Board,int LastPlaceI,int LastPlaceJ,float Weight)> boards=new List<(int[,] Board, int LastPlaceI, int LastPlaceJ, float Weight)>();
+            boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
             float gatherI=lastPlaceI,gatherJ=lastPlaceJ;
             int counter=0;
             for(int i = 0; i < 13; i++)
@@ -298,7 +300,7 @@ namespace Gobang
                     }
                     else
                     {
-                        boards.Add((Gobang.Place(i,j,board,color),i,j,0F));
+                        boards.Add((i,j,0F));
                     }
                 }
             }
@@ -312,7 +314,6 @@ namespace Gobang
             }
             boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight));
             if(boards.Count>SearchSize) boards.RemoveRange(SearchSize,boards.Count-SearchSize);
-            return boards;
         }
         /// <summary>
         /// alpha-beta剪枝搜索算法
@@ -328,24 +329,24 @@ namespace Gobang
         /// <returns></returns>
         public float Search(int[,] board,float alpha,float beta,bool isMaxPlayer,float last_V,int lastPlace_i,int lastPlace_j,int depth)
         {
-            board=(int[,])board.Clone();
             if(Gobang.IsEnd(board,lastPlace_i,lastPlace_j)==true)   return isMaxPlayer?10000F:-10000F;
             float now_v=V(board,last_V,lastPlace_i,lastPlace_j);
             if(depth==max_depth)
             {
                 return now_v;
             }
-            List<(int[,] Board,int LastPlaceI,int LastPlaceJ,float Weight)> nextBoardsget=GetNextBoard(
-                board,lastPlace_i,lastPlace_j,-board[lastPlace_i,lastPlace_j]
-            );
+            List<(int PlaceI,int PlaceJ,float Weight)> nextBoardsGet;
+            GetNextBoard(board,lastPlace_i,lastPlace_j,out nextBoardsGet);
             if (isMaxPlayer == true)
             {
                 float vMax=-50000F;
-                foreach(var item in nextBoardsget)
+                foreach(var item in nextBoardsGet)
                 {
+                    board[item.PlaceI,item.PlaceJ]=minPlayer;
                     var v=Search(
-                        item.Board,alpha,beta,false,now_v,item.LastPlaceI,item.LastPlaceJ,depth+1
+                        board,alpha,beta,false,now_v,item.PlaceI,item.PlaceJ,depth+1
                     );
+                    board[item.PlaceI,item.PlaceJ]=0;
                     vMax=MathF.Max(vMax,v);
                     alpha=MathF.Max(alpha,v);
                     if (alpha >= beta)
@@ -359,10 +360,11 @@ namespace Gobang
             else
             {
                 float vMin=50000F;
-                foreach(var item in nextBoardsget)
+                foreach(var item in nextBoardsGet)
                 {
+                    board[item.PlaceI,item.PlaceJ]=maxPlayer;
                     var v=Search(
-                        item.Board,alpha,beta,true,now_v,item.LastPlaceI,item.LastPlaceJ,depth+1
+                        board,alpha,beta,true,now_v,item.PlaceI,item.PlaceJ,depth+1
                     );
                     beta=MathF.Min(beta,v);
                     vMin=MathF.Min(v,vMin);
