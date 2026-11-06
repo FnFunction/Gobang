@@ -329,7 +329,10 @@ namespace Gobang
         /// <returns></returns>
         public float Search(int[,] board,float alpha,float beta,bool isMaxPlayer,float last_V,int lastPlace_i,int lastPlace_j,int depth)
         {
-            if(Gobang.IsEnd(board,lastPlace_i,lastPlace_j)==true)   return isMaxPlayer?10000F:-10000F;
+            if (Gobang.IsEnd(board, lastPlace_i, lastPlace_j) == true)
+            {
+                return isMaxPlayer?10000F:-10000F;
+            }   
             float now_v=V(board,last_V,lastPlace_i,lastPlace_j);
             if(depth==max_depth)
             {
@@ -342,7 +345,7 @@ namespace Gobang
                 float vMax=-50000F;
                 foreach(var item in nextBoardsGet)
                 {
-                    board[item.PlaceI,item.PlaceJ]=minPlayer;
+                    board[item.PlaceI,item.PlaceJ]=maxPlayer;
                     var v=Search(
                         board,alpha,beta,false,now_v,item.PlaceI,item.PlaceJ,depth+1
                     );
@@ -362,10 +365,11 @@ namespace Gobang
                 float vMin=50000F;
                 foreach(var item in nextBoardsGet)
                 {
-                    board[item.PlaceI,item.PlaceJ]=maxPlayer;
+                    board[item.PlaceI,item.PlaceJ]=minPlayer;
                     var v=Search(
                         board,alpha,beta,true,now_v,item.PlaceI,item.PlaceJ,depth+1
                     );
+                    board[item.PlaceI,item.PlaceJ]=0;
                     beta=MathF.Min(beta,v);
                     vMin=MathF.Min(v,vMin);
                     if(alpha>=beta) {
