@@ -142,6 +142,7 @@ namespace Gobang
                 }
                 Console.WriteLine();
             }
+            Console.WriteLine("\n");
         }
         public bool IsEmpty(int i,int j)
         {
