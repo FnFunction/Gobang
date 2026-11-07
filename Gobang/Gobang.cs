@@ -79,38 +79,71 @@ namespace Gobang
             if(sum>=5)  return true;
             return false;
         }
-    public void ShowBoard()
-    {
-        int rows = board.GetLength(0);
-        int cols = board.GetLength(1);
-
-        for (int i = 0; i < rows; i++)
+        public void ShowBoard()
         {
-            for (int j = 0; j < cols; j++)
-            {
-                switch (board[i, j])
-                {
-                    case 1:
-                        Console.ForegroundColor = ConsoleColor.Red;
-                        Console.Write('●');
-                        Console.ResetColor();
-                        break;
-                    case -1:
-                        Console.ForegroundColor = ConsoleColor.Cyan;
-                        Console.Write('○');
-                        Console.ResetColor();
-                        break;
-                    default:
-                        Console.Write('.');
-                        break;
-                }
+            int rows = board.GetLength(0);
+            int cols = board.GetLength(1);
 
-                if (j < cols - 1)
-                    Console.Write(' ');
+            for (int i = 0; i < rows; i++)
+            {
+                for (int j = 0; j < cols; j++)
+                {
+                    switch (board[i, j])
+                    {
+                        case 1:
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.Write('●');
+                            Console.ResetColor();
+                            break;
+                        case -1:
+                            Console.ForegroundColor = ConsoleColor.Cyan;
+                            Console.Write('○');
+                            Console.ResetColor();
+                            break;
+                        default:
+                            Console.Write('.');
+                            break;
+                    }
+
+                    if (j < cols - 1)
+                        Console.Write(' ');
+                }
+                Console.WriteLine();
             }
-            Console.WriteLine();
         }
-    }
+        static public void ShowBoard(int[,] board)
+        {
+            int rows = board.GetLength(0);
+            int cols = board.GetLength(1);
+
+            for (int i = 0; i < rows; i++)
+            {
+                for (int j = 0; j < cols; j++)
+                {
+                    switch (board[i, j])
+                    {
+                        case 1:
+                            Console.ForegroundColor = ConsoleColor.Red;
+                            Console.Write('●');
+                            Console.ResetColor();
+                            break;
+                        case -1:
+                            Console.ForegroundColor = ConsoleColor.Cyan;
+                            Console.Write('○');
+                            Console.ResetColor();
+                            break;
+                        default:
+                            Console.Write('.');
+                            break;
+                    }
+
+                    if (j < cols - 1)
+                        Console.Write(' ');
+                }
+                Console.WriteLine();
+            }
+            Console.WriteLine("\n");
+        }
         public bool IsEmpty(int i,int j)
         {
             return board[i,j]==0;
