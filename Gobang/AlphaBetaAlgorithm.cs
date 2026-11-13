@@ -10,14 +10,17 @@ namespace Gobang
     public class AlphaBetaAlgorithm:Algorithm
     {
         const float INF=5000000F;
-        public int maxPlayer,minPlayer;
-        public int max_depth;
-        public int cutNum=0;
+        public int MaxPlayer,MinPlayer;
+        public int MaxDepth;
+        public int CutNum=0;
         /// <summary>
         /// 每回合搜索的状态数
         /// </summary>
         public int SearchSize=20;
-        static (int[],float)[] template =
+        /// <summary>
+        /// 用于计算V值的Template
+        /// </summary>
+        static (int[],float)[] ValueTemplate =
         {
             //5
             (new int[]{1,1,1,1,1},50000F),
@@ -146,21 +149,22 @@ namespace Gobang
             (new int[]{0,-1,1},-20F),
             
         };
-        public void Init(int _maxplayer,int _minplayer)
+        
+        public void Init(int maxPlayer,int minPlayer)
         {
-            maxPlayer=_maxplayer;
-            minPlayer=_minplayer;
-            for(int i = 0; i < template.Length; i++)
+            MaxPlayer=maxPlayer;
+            MinPlayer=minPlayer;
+            for(int i = 0; i < ValueTemplate.Length; i++)
             {
-                for(int j = 0; j < template[i].Item1.Length; j++)
+                for(int j = 0; j < ValueTemplate[i].Item1.Length; j++)
                 {
-                    if (template[i].Item1[j] == 1)
+                    if (ValueTemplate[i].Item1[j] == 1)
                     {
-                        template[i].Item1[j]=maxPlayer;
+                        ValueTemplate[i].Item1[j]=MaxPlayer;
                     }
-                    else if (template[i].Item1[j] == -1)
+                    else if (ValueTemplate[i].Item1[j] == -1)
                     {
-                        template[i].Item1[j]=minPlayer;
+                        ValueTemplate[i].Item1[j]=MinPlayer;
                     }
                     
                 }
@@ -170,10 +174,7 @@ namespace Gobang
         /// 对于maxPlayer的价值函数
         /// </summary>
         /// <param name="board">本轮棋盘状态</param>
-        /// <param name="lastPlace_i">到本轮前最后一步的i</param>
-        /// <param name="lastPlace_j">到本轮前最后一步的j</param>
-        /// <param name="v">到本轮棋盘状态的上一个状态对max玩家计算的v</param>
-        /// <returns></returns>
+        /// <returns>对max玩家的V值</returns>
         public float V(in int[,] board)
         {
             float sum_v=0F;
@@ -182,11 +183,11 @@ namespace Gobang
             for(int i = 0; i < 4; i++)
             {
                 var array=extraction[i];
-                for(int t = 0; t < template.Length; t++)
+                for(int t = 0; t < ValueTemplate.Length; t++)
                 {
                     int[] shape;
                     float value;
-                    (shape,value)=template[t];
+                    (shape,value)=ValueTemplate[t];
                     for(int j = 0; j + shape.Length <= array.Count; j++)
                     {
                         if(array.Slice(j,shape.Length).SequenceEqual(shape))
@@ -202,7 +203,7 @@ namespace Gobang
         /// 获取board在(lastPlace_i,lastPlace_j)处横竖与对角线的提取，边界为2
         /// </summary>
         /// <param name="board">棋盘状态</param>
-        /// <returns></returns>
+        /// <param name="extraction">输出变量，所有行列对角线的提取</param>
         public void GetExtraction(in int[,] board,out List<int>[] extraction)
         {
             extraction=new List<int>[13*2+(13*2-1)*2];
@@ -293,12 +294,12 @@ namespace Gobang
             float v_base=V(gobang.board);
             int[,] board=(int[,])gobang.board.Clone();
             List<(int LastPlaceI,int LastPlaceJ,float Weight)> nextBoard;
-            GetNextBoard(gobang.board,gobang.lastPlacei,gobang.lastPlacej,out nextBoard);
+            GetNextBoard(gobang.board,gobang.lastPlaceI,gobang.lastPlaceJ,out nextBoard);
             float alpha=-INF,beta=INF;
             int maxI=-1,maxJ=-1;
             foreach(var item in nextBoard)
             {
-                board[item.LastPlaceI,item.LastPlaceJ]=maxPlayer;
+                board[item.LastPlaceI,item.LastPlaceJ]=MaxPlayer;
                 var v=Search(board,alpha,beta,false,item.LastPlaceI,item.LastPlaceJ,0);
                 board[item.LastPlaceI,item.LastPlaceJ]=0;
                 if (v > alpha)
@@ -309,7 +310,7 @@ namespace Gobang
                 }
                 if(alpha>=beta) break;
             }
-            Console.WriteLine("{0}/{1}",cutNum,Math.Pow(SearchSize,max_depth));
+            Console.WriteLine("{0}/{1}",CutNum,Math.Pow(SearchSize,MaxDepth));
             Console.WriteLine("{0}",alpha);
             return (maxI,maxJ);
         }
@@ -317,10 +318,10 @@ namespace Gobang
         /// <summary>
         /// 获取本回合下一回合所有可能状态
         /// </summary>
-        /// <param name="_board">本回合棋盘</param>
+        /// <param name="board">本回合棋盘</param>
         /// <param name="lastPlaceI">上一步i</param>
         /// <param name="lastPlaceJ">上一步j</param>
-        /// <param name="color">本步放置棋子颜色(-1或1)</param>
+        /// <param name="boards">输出变量:下一步(经过剪切)</param>
         /// <returns></returns>
         private void GetNextBoard(
             in int[,] board,int lastPlaceI,int lastPlaceJ,out List<(int LastPlaceI,int LastPlaceJ,float Weight)> boards
@@ -363,7 +364,6 @@ namespace Gobang
         /// <param name="alpha">alpha</param>
         /// <param name="beta">beta</param>
         /// <param name="isMaxPlayer">是否为最大玩家</param>
-        /// <param name="last_V">上一步的v</param>
         /// <param name="lastPlace_i">上一步位置i</param>
         /// <param name="lastPlace_j">上一步位置j</param>
         /// <param name="depth">搜索深度</param>
@@ -375,7 +375,7 @@ namespace Gobang
                 return isMaxPlayer?-50000F:50000F;
             }   
             float now_v=V(board);
-            if(depth==max_depth)
+            if(depth==MaxDepth)
             {
                 return now_v;
             }
@@ -386,7 +386,7 @@ namespace Gobang
                 float vMax=-INF;
                 foreach(var item in nextBoardsGet)
                 {
-                    board[item.PlaceI,item.PlaceJ]=maxPlayer;
+                    board[item.PlaceI,item.PlaceJ]=MaxPlayer;
                     var v=Search(
                         board,alpha,beta,false,item.PlaceI,item.PlaceJ,depth+1
                     );
@@ -395,7 +395,7 @@ namespace Gobang
                     alpha=MathF.Max(alpha,v);
                     if (alpha >= beta)
                     {
-                        cutNum++;
+                        CutNum++;
                         return v;
                     }
                 }
@@ -406,7 +406,7 @@ namespace Gobang
                 float vMin=INF;
                 foreach(var item in nextBoardsGet)
                 {
-                    board[item.PlaceI,item.PlaceJ]=minPlayer;
+                    board[item.PlaceI,item.PlaceJ]=MinPlayer;
                     var v=Search(
                         board,alpha,beta,true,item.PlaceI,item.PlaceJ,depth+1
                     );
@@ -414,7 +414,7 @@ namespace Gobang
                     beta=MathF.Min(beta,v);
                     vMin=MathF.Min(v,vMin);
                     if(alpha>=beta) {
-                        cutNum++;
+                        CutNum++;
                         return v;
                     }
                 }

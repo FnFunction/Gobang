@@ -8,7 +8,7 @@ namespace Gobang
         public override Algorithm algorithm { get ; set ;}
         public GameWithAlphaBetaAlgorithm(int maxDepth)
         {
-            alphaBetaAlgorithm=new AlphaBetaAlgorithm{max_depth=maxDepth};
+            alphaBetaAlgorithm=new AlphaBetaAlgorithm{MaxDepth=maxDepth};
             algorithm=alphaBetaAlgorithm;
         }
     }

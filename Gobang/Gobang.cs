@@ -39,44 +39,44 @@ namespace Gobang
     public class Gobang
     {
         public int[,] board=new int[13,13];
-        public int now_player=1;
+        public int NowPLayer=1;
         public bool isEnd=false;
-        public int lastPlacei=-1,lastPlacej=-1;
+        public int lastPlaceI=-1,lastPlaceJ=-1;
         public List<(int i,int j)> steps=new List<(int i, int j)>();
         public bool Place(int r,int c)
         {
             if(IsEnd())return false;
             if(r<0 || r>=13 || c<0 || c>=13)    return false;
             if(board[r,c]!=0)  return false;
-            board[r,c]=now_player;
-            now_player=-now_player;
+            board[r,c]=NowPLayer;
+            NowPLayer=-NowPLayer;
             steps.Add((r,c));
-            lastPlacei=r;
-            lastPlacej=c;
+            lastPlaceI=r;
+            lastPlaceJ=c;
             return true;
         }
         public bool IsEnd()
         {
-            if(lastPlacei==-1||lastPlacej==-1)  return false;
-            int color=board[lastPlacei,lastPlacej];
+            if(lastPlaceI==-1||lastPlaceJ==-1)  return false;
+            int color=board[lastPlaceI,lastPlaceJ];
             //five in row
-            int min=Math.Max(lastPlacej-4,0);
-            int max=Math.Min(lastPlacej+4,12);
+            int min=Math.Max(lastPlaceJ-4,0);
+            int max=Math.Min(lastPlaceJ+4,12);
             int sum=0;
             for(int k = min; k <= max; k++)
             {
-                if(board[lastPlacei,k]==color) sum+=1;
+                if(board[lastPlaceI,k]==color) sum+=1;
                 else sum=0;
                 if(sum>=5)  return true;
             }
             if(sum>=5)  return true;
             //five in col
-            min=Math.Max(lastPlacei-4,0);
-            max=Math.Min(lastPlacei+4,12);
+            min=Math.Max(lastPlaceI-4,0);
+            max=Math.Min(lastPlaceI+4,12);
             sum=0;
             for(int k = min; k <= max; k++)
             {
-                if(board[k,lastPlacej]==color) sum+=1;
+                if(board[k,lastPlaceJ]==color) sum+=1;
                 else sum=0;
                 if(sum>=5)  return true;
             }
@@ -85,8 +85,8 @@ namespace Gobang
             sum=0;
             for(int k = -4; k <= 4; k++)
             {
-                if(lastPlacei+k<0 || lastPlacei+k>12 ||lastPlacej+k<0 ||lastPlacej+k>12)    continue;
-                if(board[lastPlacei+k,lastPlacej+k]==color) sum+=1;
+                if(lastPlaceI+k<0 || lastPlaceI+k>12 ||lastPlaceJ+k<0 ||lastPlaceJ+k>12)    continue;
+                if(board[lastPlaceI+k,lastPlaceJ+k]==color) sum+=1;
                 else sum=0;
                 if(sum>=5)  return true;
             }
@@ -94,8 +94,8 @@ namespace Gobang
             sum=0;
             for(int k = -4; k <= 4; k++)
             {
-                if(lastPlacei+k<0 || lastPlacei+k>12 ||lastPlacej-k<0 ||lastPlacej-k>12)    continue;
-                if(board[lastPlacei+k,lastPlacej-k]==color) sum+=1;
+                if(lastPlaceI+k<0 || lastPlaceI+k>12 ||lastPlaceJ-k<0 ||lastPlaceJ-k>12)    continue;
+                if(board[lastPlaceI+k,lastPlaceJ-k]==color) sum+=1;
                 else sum=0;
                 if(sum>=5)  return true;
             }

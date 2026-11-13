@@ -22,7 +22,7 @@ namespace Gobang
             while (!gobang.IsEnd())
             {
                 gobang.ShowBoard();
-                if (gobang.now_player == humanPlayer)
+                if (gobang.NowPLayer == humanPlayer)
                 {
                     int i=-1,j=-1;
                     while (gobang.Place(i, j) == false)
