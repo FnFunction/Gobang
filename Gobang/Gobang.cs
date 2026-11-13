@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Numerics;
 using System.Threading.Tasks;
+using ICSharpCode.SharpZipLib.Zip;
 
 namespace Gobang
 {
@@ -11,6 +13,27 @@ namespace Gobang
         static public float ManhattanDistance(float x1,float x2,float y1,float y2)
         {
             return System.MathF.Abs(x1-x2)+System.MathF.Abs(y1-y2);
+        }
+        static public bool MatrixMatch<T>(in T[,] temple,in T[,] values,int I,int J,Comparison<T> comparison)
+        {
+            for(int i = 0; i < temple.GetLength(0); i++)
+            {
+                for(int j = 0; j < temple.GetLength(1); j++)
+                {
+                    if(comparison(values[I+i,J+j],temple[i,j])!=0)  return false;
+                }
+            }
+            return true;
+        }
+        static public void MatrixAdd<T>(ref T[,] sum,in T[,] add,int I,int J)where T : IAdditionOperators<T, T, T>
+        {
+            for(int i = 0; i < add.GetLength(0); i++)
+            {
+                for(int j = 0; j < add.GetLength(1); j++)
+                {
+                    sum[I+i,J+j]=sum[I+i,J+j]+add[i,j];
+                }
+            }
         }
     }
     public class Gobang
