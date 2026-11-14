@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using Microsoft.VisualBasic;
 using System.IO;
 using System.Text.Json;
+using System.Data;
+using Google.Protobuf.WellKnownTypes;
 
 namespace Gobang
 {
@@ -36,7 +38,6 @@ namespace Gobang
             MaxPlayer=maxPlayer;
             MinPlayer=minPlayer;
             Parameters=new ABparameters(path);
-            Parameters.ImportData(path);
             Parameters.Init(MaxPlayer,MinPlayer);
         }
         /// <summary>
@@ -49,10 +50,10 @@ namespace Gobang
             float sum_v=0F;
             List<int>[] extraction;
             GetExtraction(board,out extraction);
-            for(int i = 0; i < 4; i++)
+            for(int i = 0; i < extraction.Length; i++)
             {
                 var array=extraction[i];
-                for(int t = 0; t < Parameters.ValueTemplate!.Count; t++)
+                for(int t = 0; t < Parameters.ValueTemplate.Count; t++)
                 {
                     var item=Parameters.ValueTemplate[t];
                     for(int j = 0; j + item.Pattern.Length <= array.Count; j++)
@@ -71,7 +72,7 @@ namespace Gobang
         /// </summary>
         /// <param name="board">棋盘状态</param>
         /// <param name="extraction">输出变量，所有行列对角线的提取</param>
-        public void GetExtraction(in int[,] board,out List<int>[] extraction)
+        private void GetExtraction(in int[,] board,out List<int>[] extraction)
         {
             extraction=new List<int>[13*2+(13*2-1)*2];
             extraction[0]=new List<int>{2,board[0,0],board[0,1],board[0,2],board[0,3],board[0,4],board[0,5],board[0,6],board[0,7],board[0,8],board[0,9],board[0,10],board[0,11],board[0,12],2};
@@ -191,35 +192,76 @@ namespace Gobang
             in int[,] board,int lastPlaceI,int lastPlaceJ,out List<(int LastPlaceI,int LastPlaceJ,float Weight)> boards
         )
         {
-            boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
-            float gatherI=lastPlaceI,gatherJ=lastPlaceJ;
-            int counter=0;
-            for(int i = 0; i < 13; i++)
+            var color=-board[lastPlaceI,lastPlaceJ];
+            if (color == MaxPlayer)
             {
-                for(int j = 0; j < 13; j++)
+                float[,] valueBoard=new float[13,13];
+                foreach(var item in Parameters.MaxPlayerBoardTemplate)
                 {
-                    if(board[i,j]!=0)
+                    var Imax=13-item.Pattern.GetLength(0);
+                    var Jmax=13-item.Pattern.GetLength(1);
+                    var pattern=item.Pattern;
+                    var value=item.Value;
+                    for(int I = 0; I < Imax; I++)
                     {
-                        gatherI+=i;
-                        gatherJ+=j;
-                        counter+=1;
-                    }
-                    else
-                    {
-                        boards.Add((i,j,0F));
+                        for(int J = 0; J < 13; J++)
+                        {
+                            if (MathPlus.MatrixMatch(pattern, board, I, J, Parameters.comparison))
+                            {
+                                MathPlus.MatrixAdd(ref valueBoard,value,I,J);
+                            }
+                        }
                     }
                 }
+                boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
+                for(int i = 0; i < 13; i++)
+                {
+                    for(int j = 0; j < 13; j++)
+                    {
+                        if(board[i,j]!=0)
+                        {
+                            boards.Add((i,j,valueBoard[i,j]));
+                        }
+                    }
+                }
+                boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight));
+                if(boards.Count>SearchSize) boards.RemoveRange(SearchSize,boards.Count-SearchSize);                
             }
-            gatherI=0.8F*gatherI/(counter+1)+0.2F*lastPlaceI;
-            gatherJ=0.8F*gatherJ/(counter+1)+0.2F*lastPlaceJ;
-            for(int i = 0; i < boards.Count; i++)
+            else
             {
-                var item=boards[i];
-                item.Weight=-MathPlus.ManhattanDistance(gatherI,item.LastPlaceI,gatherJ,item.LastPlaceJ);
-                boards[i]=item;
+                float[,] valueBoard=new float[13,13];
+                foreach(var item in Parameters.MinPlayerBoardTemplate)
+                {
+                    var Imax=13-item.Pattern.GetLength(0);
+                    var Jmax=13-item.Pattern.GetLength(1);
+                    var pattern=item.Pattern;
+                    var value=item.Value;
+                    for(int I = 0; I < Imax; I++)
+                    {
+                        for(int J = 0; J < Jmax; J++)
+                        {
+                            if (MathPlus.MatrixMatch(pattern, board, I, J, Parameters.comparison))
+                            {
+                                MathPlus.MatrixAdd(ref valueBoard,value,I,J);
+                            }
+                        }
+                    }
+                }
+                boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
+                for(int i = 0; i < 13; i++)
+                {
+                    for(int j = 0; j < 13; j++)
+                    {
+                        if(board[i,j]==0)
+                        {
+                            boards.Add((i,j,valueBoard[i,j]));
+                        }
+                    }
+                }
+                boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight));
+                if(boards.Count>SearchSize) boards.RemoveRange(SearchSize,boards.Count-SearchSize);  
             }
-            boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight));
-            if(boards.Count>SearchSize) boards.RemoveRange(SearchSize,boards.Count-SearchSize);
+
         }
         /// <summary>
         /// alpha-beta剪枝搜索算法
@@ -292,9 +334,23 @@ namespace Gobang
         public required int[] Pattern { get; set; }
         public float Value { get; set; }
     }
+    public class BoardTemplateItem
+    {
+        public required int[,] Pattern{get;set;}
+        public required float[,] Value{get;set;}
+    }
     public class ABparameters
     {
         public List<ValueTemplateItem> ValueTemplate{get;set;}
+        public List<BoardTemplateItem> MaxPlayerBoardTemplate{get;set;}
+        public List<BoardTemplateItem> MinPlayerBoardTemplate{get;set;}
+        const int ANY=-10;
+        public Comparison<int> comparison=Compare;
+        static public int Compare(int x,int y)
+        {
+            if(x==ANY||y==ANY)  return 0;
+            return x==y?0:(x<y?-1:1);
+        }
         private static readonly JsonSerializerOptions Options = new()
         {
             IncludeFields = true
@@ -302,12 +358,15 @@ namespace Gobang
         public ABparameters()
         {
             ValueTemplate=new List<ValueTemplateItem>();
+            MaxPlayerBoardTemplate=new List<BoardTemplateItem>();
+            MinPlayerBoardTemplate=new List<BoardTemplateItem>();
         }
         public ABparameters(string path)
         {
             ValueTemplate=new List<ValueTemplateItem>();
+            MaxPlayerBoardTemplate=new List<BoardTemplateItem>();
+            MinPlayerBoardTemplate=new List<BoardTemplateItem>();
             ImportData(path);
-            
         }
         public void ImportData(string path)
         {
@@ -317,6 +376,8 @@ namespace Gobang
             else
             {
                 ValueTemplate=aBparameters.ValueTemplate;
+                MaxPlayerBoardTemplate=aBparameters.MaxPlayerBoardTemplate;
+                MinPlayerBoardTemplate=aBparameters.MinPlayerBoardTemplate;
             }
         }
         public void SaveData(string path)
@@ -330,15 +391,32 @@ namespace Gobang
             {
                 for(int j = 0; j < ValueTemplate[i].Pattern.Length; j++)
                 {
-                    if (ValueTemplate[i].Pattern[j] == 1)
+                    ValueTemplate[i].Pattern[j]= ValueTemplate[i].Pattern[j]==0?0:
+                            (ValueTemplate[i].Pattern[j]==1?maxPlayer:minPlayer);
+                }
+            }
+            for(int t=0;t < MaxPlayerBoardTemplate.Count; t++)
+            {
+                for(int i = 0; i < MaxPlayerBoardTemplate[t].Pattern.GetLength(0); i++)
+                {
+                    for(int j = 0; j < MaxPlayerBoardTemplate[t].Pattern.GetLength(1); j++)
                     {
-                        ValueTemplate[i].Pattern[j]=maxPlayer;
+                        MaxPlayerBoardTemplate[t].Pattern[i,j]=MaxPlayerBoardTemplate[t].Pattern[i,j]!=0?
+                                (MaxPlayerBoardTemplate[t].Pattern[i,j]==1?maxPlayer:minPlayer):
+                                MaxPlayerBoardTemplate[t].Pattern[i,j];
                     }
-                    else if (ValueTemplate[i].Pattern[j] == -1)
+                }
+            }
+            for(int t=0;t < MinPlayerBoardTemplate.Count; t++)
+            {
+                for(int i = 0; i < MinPlayerBoardTemplate[t].Pattern.GetLength(0); i++)
+                {
+                    for(int j = 0; j < MinPlayerBoardTemplate[t].Pattern.GetLength(1); j++)
                     {
-                        ValueTemplate[i].Pattern[j]=minPlayer;
+                        MinPlayerBoardTemplate[t].Pattern[i,j]=MinPlayerBoardTemplate[t].Pattern[i,j]!=0?
+                                (MinPlayerBoardTemplate[t].Pattern[i,j]==1?maxPlayer:minPlayer):
+                                MinPlayerBoardTemplate[t].Pattern[i,j];
                     }
-                    
                 }
             }
         }
