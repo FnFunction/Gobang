@@ -14,6 +14,16 @@ namespace Gobang
         {
             return System.MathF.Abs(x1-x2)+System.MathF.Abs(y1-y2);
         }
+        /// <summary>
+        /// 一个非安全的矩阵匹配函数，从values的[I,J]开始与temple匹配
+        /// </summary>
+        /// <typeparam name="T">anything</typeparam>
+        /// <param name="temple">匹配模板</param>
+        /// <param name="values">匹配对象</param>
+        /// <param name="I">起始坐标I</param>
+        /// <param name="J">起始坐标J</param>
+        /// <param name="comparison">一个比较函数</param>
+        /// <returns></returns>
         static public bool MatrixMatch<T>(in T[,] temple,in T[,] values,int I,int J,Comparison<T> comparison)
         {
             for(int i = 0; i < temple.GetLength(0); i++)
@@ -25,6 +35,14 @@ namespace Gobang
             }
             return true;
         }
+        /// <summary>
+        /// 一个非安全的矩阵相加函数，将sum从[I,J]开始的数组加上add
+        /// </summary>
+        /// <typeparam name="T">可加的类型</typeparam>
+        /// <param name="sum">和</param>
+        /// <param name="add">加数</param>
+        /// <param name="I">起始坐标I</param>
+        /// <param name="J">起始坐标J</param>
         static public void MatrixAdd<T>(ref T[,] sum,in T[,] add,int I,int J)where T : IAdditionOperators<T, T, T>
         {
             for(int i = 0; i < add.GetLength(0); i++)

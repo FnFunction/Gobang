@@ -6,23 +6,24 @@ using System.Threading.Tasks;
 
 namespace Gobang
 {
-    abstract public class HumanMachineGame
+    public class HumanMachineGame
     {
-        abstract public Algorithm algorithm{get;set;}
+        public delegate (int,int) Calculate(in Gobang gobang);
+        Calculate AiCalculate;
         public Gobang gobang=new Gobang();
-        public int humanPlayer,aiPlayer;
-        public virtual void Init(int _humanPlayer,int _aiPlayer)
+        public int HumanPlayer,AiPlayer;
+        public HumanMachineGame(int humanPlayer,int aiPlayer,Calculate aiCalculate)
         {
-            humanPlayer=_humanPlayer;
-            aiPlayer=_aiPlayer;
-            algorithm.Init(aiPlayer,humanPlayer);
+            HumanPlayer=humanPlayer;
+            AiPlayer=aiPlayer;
+            AiCalculate=aiCalculate;
         }
         public void Play()
         {
             while (!gobang.IsEnd())
             {
                 gobang.ShowBoard();
-                if (gobang.NowPLayer == humanPlayer)
+                if (gobang.NowPLayer == HumanPlayer)
                 {
                     int i=-1,j=-1;
                     while (gobang.Place(i, j) == false)
@@ -50,7 +51,7 @@ namespace Gobang
                 else
                 {
                     int i,j;
-                    (i,j)=algorithm.Calculate(gobang);
+                    (i,j)=AiCalculate(gobang);
                     gobang.Place(i,j);
                 }
             }

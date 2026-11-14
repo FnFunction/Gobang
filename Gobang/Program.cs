@@ -2,25 +2,15 @@
 using System.Resources;
 namespace Gobang
 {
-    class GameWithAlphaBetaAlgorithm : HumanMachineGame
-    {
-        public AlphaBetaAlgorithm alphaBetaAlgorithm;
-        public override Algorithm algorithm { get ; set ;}
-        public GameWithAlphaBetaAlgorithm(int maxDepth)
-        {
-            alphaBetaAlgorithm=new AlphaBetaAlgorithm{MaxDepth=maxDepth};
-            algorithm=alphaBetaAlgorithm;
-        }
-    }
     class MainClass
     {
         static void Main(string[] args)
         {
             Console.WriteLine("hello,world!");
-            GameWithAlphaBetaAlgorithm gameWithAlphaBetaAlgorithm=
-                    new GameWithAlphaBetaAlgorithm(5);
-            gameWithAlphaBetaAlgorithm.Init(1,-1);
-            gameWithAlphaBetaAlgorithm.Play();
+            string path=Path.Combine(AppContext.BaseDirectory,"..","..","..","data","Parameter.json");
+            AlphaBetaAlgorithm alphaBetaAlgorithm=new AlphaBetaAlgorithm(-1,1,path);
+            HumanMachineGame humanMachineGame= new HumanMachineGame(1,-1,alphaBetaAlgorithm.Calculate);
+            humanMachineGame.Play();
             return;
         } 
     }

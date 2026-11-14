@@ -4,10 +4,12 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Microsoft.VisualBasic;
+using System.IO;
+using System.Text.Json;
 
 namespace Gobang
 {
-    public class AlphaBetaAlgorithm:Algorithm
+    public class AlphaBetaAlgorithm
     {
         const float INF=5000000F;
         public int MaxPlayer,MinPlayer;
@@ -18,157 +20,24 @@ namespace Gobang
         /// </summary>
         public int SearchSize=20;
         /// <summary>
-        /// 用于计算V值的Template
+        /// 参数
         /// </summary>
-        static (int[],float)[] ValueTemplate =
-        {
-            //5
-            (new int[]{1,1,1,1,1},50000F),
-            //4
-            (new int[]{0,1,1,1,1,0},9000F),
-            (new int[]{0,1,1,1,1,-1},5000F),
-            (new int[]{-1,1,1,1,1,0},5000F),
-            (new int[]{2,1,1,1,1,0},5000F),
-            (new int[]{0,1,1,1,1,2},5000F),
-
-            (new int[]{0,1,0,1,1,1,0},5000F),
-            (new int[]{-1,1,0,1,1,1,0},5000F),
-            (new int[]{2,1,0,1,1,1,0},5000F),
-            (new int[]{0,1,0,1,1,1,-1},5000F),
-            (new int[]{0,1,0,1,1,1,2},5000F),
-            (new int[]{-1,1,0,1,1,1,-1},5000F),
-            (new int[]{-1,1,1,1,0,1,-1},5000F),
-
-            (new int[]{0,1,1,0,1,1,0},5000F),
-            (new int[]{0,1,1,0,1,1,2},4000F),
-            (new int[]{0,1,1,0,1,1,-1},4000F),
-            (new int[]{-1,1,1,0,1,1,0},4000F),
-            (new int[]{2,1,1,0,1,1,0},4000F),
-            (new int[]{-1,1,1,0,1,1,-1},4000F),
-
-            //3
-            (new int[]{0,1,0,1,0,1,0},2000F),
-            (new int[]{-1,1,0,1,0,1,0},1000F),
-            (new int[]{0,1,0,1,0,1,-1},1000F),
-            (new int[]{2,1,0,1,0,1,0},1000F),
-            (new int[]{0,1,0,1,0,1,2},1000F),
-
-            (new int[]{0,1,1,0,0,1,0},2000F),
-            (new int[]{-1,1,1,0,0,1,0},1000F),
-            (new int[]{0,1,1,0,0,1,-1},1000F),
-            (new int[]{2,1,1,0,0,1,0},1000F),
-            (new int[]{0,1,1,0,0,1,2},1000F),
-            (new int[]{0,1,0,0,1,1,0},1000F),
-            (new int[]{-1,1,0,0,1,1,0},1000F),
-            (new int[]{2,1,0,0,1,1,0},1000F),
-            (new int[]{0,1,0,0,1,1,-1},1000F),
-            (new int[]{0,1,0,0,1,1,2},1000F),
-
-            (new int[]{0,1,1,0,1,0},3000F),
-            (new int[]{0,1,0,1,1,0},3000F),
-            (new int[]{0,1,1,0,1,-1},2000F),
-            (new int[]{-1,1,1,0,1,0},2000F),
-            (new int[]{2,1,1,0,1,0},1500F),
-            (new int[]{0,1,1,0,1,2},1500F),
-            (new int[]{2,1,0,1,1,0},1500F),
-            (new int[]{0,1,0,1,1,2},1500F),
-            (new int[]{0,1,1,1,0},3000F),
-            (new int[]{0,1,1,1,-1},2000F),
-            (new int[]{-1,1,1,1,0},2000F),
-            (new int[]{2,1,1,1,0},2000F),
-            (new int[]{0,1,1,1,2},2000F),
-            //2,1
-            (new int[]{0,1,0,1,0},200F),
-            (new int[]{1,0,1},100F),
-            (new int[]{0,1,1,0},80F),
-            (new int[]{0,1,0},50F),
-            (new int[]{-1,1,0},20F),
-            (new int[]{0,1,-1},20F),
-            /////////////////
-            //5
-            (new int[]{-1,-1,-1,-1,-1},-50000F),
-            //4
-            (new int[]{0,-1,-1,-1,-1,0},-9000F),
-            (new int[]{0,-1,-1,-1,-1,1},-5000F),
-            (new int[]{1,-1,-1,-1,-1,0},-5000F),
-            (new int[]{2,-1,-1,-1,-1,0},-5000F),
-            (new int[]{0,-1,-1,-1,-1,2},-5000F),
-
-            (new int[]{0,-1,0,-1,-1,-1,0},-5000F),
-            (new int[]{1,-1,0,-1,-1,-1,0},-5000F),
-            (new int[]{2,-1,0,-1,-1,-1,0},-5000F),
-            (new int[]{0,-1,0,-1,-1,-1,1},-5000F),
-            (new int[]{0,-1,0,-1,-1,-1,2},-5000F),
-            (new int[]{1,-1,0,-1,-1,-1,1},-5000F),
-            (new int[]{1,-1,-1,-1,0,-1,1},-5000F),
-
-            (new int[]{0,-1,-1,0,-1,-1,0},-5000F),
-            (new int[]{0,-1,-1,0,-1,-1,2},-4000F),
-            (new int[]{0,-1,-1,0,-1,-1,1},-4000F),
-            (new int[]{1,-1,-1,0,-1,-1,0},-4000F),
-            (new int[]{2,-1,-1,0,-1,-1,0},-4000F),
-            (new int[]{1,-1,-1,0,-1,-1,1},-4000F),
-
-            //3
-            (new int[]{0,-1,0,-1,0,-1,0},-2000F),
-            (new int[]{1,-1,0,-1,0,-1,0},-1000F),
-            (new int[]{0,-1,0,-1,0,-1,1},-1000F),
-            (new int[]{2,-1,0,-1,0,-1,0},-1000F),
-            (new int[]{0,-1,0,-1,0,-1,2},-1000F),
-
-            (new int[]{0,-1,-1,0,0,-1,0},-2000F),
-            (new int[]{1,-1,-1,0,0,-1,0},-1000F),
-            (new int[]{0,-1,-1,0,0,-1,1},-1000F),
-            (new int[]{2,-1,-1,0,0,-1,0},-1000F),
-            (new int[]{0,-1,-1,0,0,-1,2},-1000F),
-            (new int[]{0,-1,0,0,-1,-1,0},-1000F),
-            (new int[]{1,-1,0,0,-1,-1,0},-1000F),
-            (new int[]{2,-1,0,0,-1,-1,0},-1000F),
-            (new int[]{0,-1,0,0,-1,-1,1},-1000F),
-            (new int[]{0,-1,0,0,-1,-1,2},-1000F),
-
-            (new int[]{0,-1,-1,0,-1,0},-3000F),
-            (new int[]{0,-1,0,-1,-1,0},-3000F),
-            (new int[]{0,-1,-1,0,-1,1},-2000F),
-            (new int[]{1,-1,-1,0,-1,0},-2000F),
-            (new int[]{2,-1,-1,0,-1,0},-1500F),
-            (new int[]{0,-1,-1,0,-1,2},-1500F),
-            (new int[]{2,-1,0,-1,-1,0},-1500F),
-            (new int[]{0,-1,0,-1,-1,2},-1500F),
-            (new int[]{0,-1,-1,-1,0},-3000F),
-            (new int[]{0,-1,-1,-1,1},-2000F),
-            (new int[]{1,-1,-1,-1,0},-2000F),
-            (new int[]{2,-1,-1,-1,0},-2000F),
-            (new int[]{0,-1,-1,-1,2},-2000F),
-            //2,1
-            (new int[]{0,-1,0,-1,0},-200F),
-            (new int[]{-1,0,-1},-100F),
-            (new int[]{0,-1,-1,0},-80F),
-            (new int[]{0,-1,0},-50F),
-            (new int[]{1,-1,0},-20F),
-            (new int[]{0,-1,1},-20F),
-            
-        };
-        
-        public void Init(int maxPlayer,int minPlayer)
+        public ABparameters Parameters;
+        public AlphaBetaAlgorithm(int maxPlayer,int minPlayer,string path)
         {
             MaxPlayer=maxPlayer;
             MinPlayer=minPlayer;
-            for(int i = 0; i < ValueTemplate.Length; i++)
-            {
-                for(int j = 0; j < ValueTemplate[i].Item1.Length; j++)
-                {
-                    if (ValueTemplate[i].Item1[j] == 1)
-                    {
-                        ValueTemplate[i].Item1[j]=MaxPlayer;
-                    }
-                    else if (ValueTemplate[i].Item1[j] == -1)
-                    {
-                        ValueTemplate[i].Item1[j]=MinPlayer;
-                    }
-                    
-                }
-            }
+            Parameters=new ABparameters(path);
+            Parameters.ImportData(path);
+            Parameters.Init(MaxPlayer,MinPlayer);
+        }
+        public void Init(int maxPlayer,int minPlayer,string path)
+        {
+            MaxPlayer=maxPlayer;
+            MinPlayer=minPlayer;
+            Parameters=new ABparameters(path);
+            Parameters.ImportData(path);
+            Parameters.Init(MaxPlayer,MinPlayer);
         }
         /// <summary>
         /// 对于maxPlayer的价值函数
@@ -183,16 +52,14 @@ namespace Gobang
             for(int i = 0; i < 4; i++)
             {
                 var array=extraction[i];
-                for(int t = 0; t < ValueTemplate.Length; t++)
+                for(int t = 0; t < Parameters.ValueTemplate!.Count; t++)
                 {
-                    int[] shape;
-                    float value;
-                    (shape,value)=ValueTemplate[t];
-                    for(int j = 0; j + shape.Length <= array.Count; j++)
+                    var item=Parameters.ValueTemplate[t];
+                    for(int j = 0; j + item.Pattern.Length <= array.Count; j++)
                     {
-                        if(array.Slice(j,shape.Length).SequenceEqual(shape))
+                        if(array.Slice(j,item.Pattern.Length).SequenceEqual(item.Pattern))
                         {
-                            sum_v+=value;
+                            sum_v+=item.Value;
                         }
                     }
                 }
@@ -291,7 +158,6 @@ namespace Gobang
         /// <returns></returns>
         public (int,int) Calculate(in Gobang gobang)
         {
-            float v_base=V(gobang.board);
             int[,] board=(int[,])gobang.board.Clone();
             List<(int LastPlaceI,int LastPlaceJ,float Weight)> nextBoard;
             GetNextBoard(gobang.board,gobang.lastPlaceI,gobang.lastPlaceJ,out nextBoard);
@@ -310,8 +176,6 @@ namespace Gobang
                 }
                 if(alpha>=beta) break;
             }
-            Console.WriteLine("{0}/{1}",CutNum,Math.Pow(SearchSize,MaxDepth));
-            Console.WriteLine("{0}",alpha);
             return (maxI,maxJ);
         }
         
@@ -421,6 +285,62 @@ namespace Gobang
                 return vMin;
             }
             
+        }
+    }
+    public class ValueTemplateItem
+    {
+        public required int[] Pattern { get; set; }
+        public float Value { get; set; }
+    }
+    public class ABparameters
+    {
+        public List<ValueTemplateItem> ValueTemplate{get;set;}
+        private static readonly JsonSerializerOptions Options = new()
+        {
+            IncludeFields = true
+        };
+        public ABparameters()
+        {
+            ValueTemplate=new List<ValueTemplateItem>();
+        }
+        public ABparameters(string path)
+        {
+            ValueTemplate=new List<ValueTemplateItem>();
+            ImportData(path);
+            
+        }
+        public void ImportData(string path)
+        {
+            string json=File.ReadAllText(path);
+            ABparameters? aBparameters=JsonSerializer.Deserialize<ABparameters>(json,Options);
+            if(aBparameters==null) Console.WriteLine("读取文件错误");
+            else
+            {
+                ValueTemplate=aBparameters.ValueTemplate;
+            }
+        }
+        public void SaveData(string path)
+        {
+            string json=JsonSerializer.Serialize(this,Options);
+            File.WriteAllText(path,json);
+        }
+        public void Init(int maxPlayer,int minPlayer)
+        {
+            for(int i = 0; i < ValueTemplate.Count; i++)
+            {
+                for(int j = 0; j < ValueTemplate[i].Pattern.Length; j++)
+                {
+                    if (ValueTemplate[i].Pattern[j] == 1)
+                    {
+                        ValueTemplate[i].Pattern[j]=maxPlayer;
+                    }
+                    else if (ValueTemplate[i].Pattern[j] == -1)
+                    {
+                        ValueTemplate[i].Pattern[j]=minPlayer;
+                    }
+                    
+                }
+            }
         }
     }
 }
