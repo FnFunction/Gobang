@@ -26,9 +26,9 @@ namespace Gobang
                 if (gobang.NowPLayer == HumanPlayer)
                 {
                     int i=-1,j=-1;
-                    while (gobang.Place(i, j) == false)
+                    while (gobang.Place(i-1, j-1) == false)
                     {
-                        
+                        Console.WriteLine("请输入");
                         var line=Console.ReadLine();
                         var parts=line?.Split(' ',StringSplitOptions.RemoveEmptyEntries);
                         if (parts?.Length != 2)
@@ -55,6 +55,18 @@ namespace Gobang
                     gobang.Place(i,j);
                 }
             }
+            if (gobang.IsEnd() == true)
+            {
+                if (gobang.board[gobang.lastPlaceI, gobang.lastPlaceJ] == AiPlayer)
+                {
+                    Console.WriteLine("AI方获胜");
+                }
+                else
+                {
+                    Console.WriteLine("人类方获胜");
+                }
+            }
+            Console.ReadLine();
         }
     }
 }

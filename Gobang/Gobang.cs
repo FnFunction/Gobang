@@ -122,68 +122,36 @@ namespace Gobang
         }
         public void ShowBoard()
         {
+            Console.Clear();
             int rows = board.GetLength(0);
             int cols = board.GetLength(1);
-
+            Console.WriteLine("    01020304050607080910111213");
             for (int i = 0; i < rows; i++)
             {
+                Console.Write($"{(i+1) / 10}{(i+1)%10} :");
                 for (int j = 0; j < cols; j++)
                 {
                     switch (board[i, j])
                     {
                         case 1:
                             Console.ForegroundColor = ConsoleColor.Red;
-                            Console.Write('●');
+                            Console.Write('X');
                             Console.ResetColor();
                             break;
                         case -1:
                             Console.ForegroundColor = ConsoleColor.Cyan;
-                            Console.Write('○');
+                            Console.Write('O');
                             Console.ResetColor();
                             break;
                         default:
-                            Console.Write('.');
+                            Console.Write('+');
                             break;
                     }
-
-                    if (j < cols - 1)
-                        Console.Write(' ');
+                    Console.Write(' ');
                 }
                 Console.WriteLine();
             }
-        }
-        static public void ShowBoard(int[,] board)
-        {
-            int rows = board.GetLength(0);
-            int cols = board.GetLength(1);
-
-            for (int i = 0; i < rows; i++)
-            {
-                for (int j = 0; j < cols; j++)
-                {
-                    switch (board[i, j])
-                    {
-                        case 1:
-                            Console.ForegroundColor = ConsoleColor.Red;
-                            Console.Write('●');
-                            Console.ResetColor();
-                            break;
-                        case -1:
-                            Console.ForegroundColor = ConsoleColor.Cyan;
-                            Console.Write('○');
-                            Console.ResetColor();
-                            break;
-                        default:
-                            Console.Write('.');
-                            break;
-                    }
-
-                    if (j < cols - 1)
-                        Console.Write(' ');
-                }
-                Console.WriteLine();
-            }
-            Console.WriteLine("\n");
+            Console.WriteLine();
         }
         public bool IsEmpty(int i,int j)
         {

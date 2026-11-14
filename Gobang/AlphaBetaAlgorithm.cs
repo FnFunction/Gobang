@@ -7,6 +7,7 @@ using Microsoft.VisualBasic;
 using System.IO;
 using System.Text.Json;
 using System.Data;
+using System.Text.Json.Serialization;
 using Google.Protobuf.WellKnownTypes;
 
 namespace Gobang
@@ -15,23 +16,26 @@ namespace Gobang
     {
         const float INF=5000000F;
         public int MaxPlayer,MinPlayer;
+        public float ChooseRate=0.9F;
         public int MaxDepth;
         public int CutNum=0;
+        public int NodeNum=0;
         /// <summary>
         /// 每回合搜索的状态数
         /// </summary>
-        public int SearchSize=20;
+        public int SearchSize=12;
         /// <summary>
         /// 参数
         /// </summary>
         public ABparameters Parameters;
-        public AlphaBetaAlgorithm(int maxPlayer,int minPlayer,string path)
+        public AlphaBetaAlgorithm(int maxPlayer,int minPlayer,string path,int depth)
         {
             MaxPlayer=maxPlayer;
             MinPlayer=minPlayer;
             Parameters=new ABparameters(path);
             Parameters.ImportData(path);
             Parameters.Init(MaxPlayer,MinPlayer);
+            MaxDepth=depth;
         }
         public void Init(int maxPlayer,int minPlayer,string path)
         {
@@ -159,6 +163,8 @@ namespace Gobang
         /// <returns></returns>
         public (int,int) Calculate(in Gobang gobang)
         {
+            NodeNum=1;
+            CutNum=0;
             int[,] board=(int[,])gobang.board.Clone();
             List<(int LastPlaceI,int LastPlaceJ,float Weight)> nextBoard;
             GetNextBoard(gobang.board,gobang.lastPlaceI,gobang.lastPlaceJ,out nextBoard);
@@ -174,9 +180,12 @@ namespace Gobang
                     maxI=item.LastPlaceI;
                     maxJ=item.LastPlaceJ;
                     alpha=v;
+                    CutNum++;
                 }
                 if(alpha>=beta) break;
             }
+            Console.WriteLine($"剪枝次数:{CutNum}");
+            Console.WriteLine($"搜索节点数:{NodeNum}");
             return (maxI,maxJ);
         }
         
@@ -193,6 +202,7 @@ namespace Gobang
         )
         {
             var color=-board[lastPlaceI,lastPlaceJ];
+
             if (color == MaxPlayer)
             {
                 float[,] valueBoard=new float[13,13];
@@ -204,7 +214,7 @@ namespace Gobang
                     var value=item.Value;
                     for(int I = 0; I < Imax; I++)
                     {
-                        for(int J = 0; J < 13; J++)
+                        for(int J = 0; J < Jmax; J++)
                         {
                             if (MathPlus.MatrixMatch(pattern, board, I, J, Parameters.comparison))
                             {
@@ -218,9 +228,10 @@ namespace Gobang
                 {
                     for(int j = 0; j < 13; j++)
                     {
-                        if(board[i,j]!=0)
+                        if(board[i,j]==0)
                         {
-                            boards.Add((i,j,valueBoard[i,j]));
+                            boards.Add((i,j,valueBoard[i,j]*ChooseRate+
+                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,lastPlaceI,j,lastPlaceJ))));
                         }
                     }
                 }
@@ -254,7 +265,8 @@ namespace Gobang
                     {
                         if(board[i,j]==0)
                         {
-                            boards.Add((i,j,valueBoard[i,j]));
+                            boards.Add((i,j,valueBoard[i,j]*ChooseRate+
+                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,lastPlaceI,j,lastPlaceJ))));
                         }
                     }
                 }
@@ -276,6 +288,7 @@ namespace Gobang
         /// <returns></returns>
         public float Search(int[,] board,float alpha,float beta,bool isMaxPlayer,int lastPlace_i,int lastPlace_j,int depth)
         {
+            NodeNum++;
             if (Gobang.IsEnd(board, lastPlace_i, lastPlace_j) == true)
             {
                 return isMaxPlayer?-50000F:50000F;
@@ -346,15 +359,17 @@ namespace Gobang
         public List<BoardTemplateItem> MinPlayerBoardTemplate{get;set;}
         const int ANY=-10;
         public Comparison<int> comparison=Compare;
+        private static readonly JsonSerializerOptions Options = new()
+        {
+            IncludeFields = true,
+            Converters = { new Int2DArrayConverter() ,
+                            new Float2DArrayConverter()} // 注册自定义转换器
+        };
         static public int Compare(int x,int y)
         {
             if(x==ANY||y==ANY)  return 0;
             return x==y?0:(x<y?-1:1);
         }
-        private static readonly JsonSerializerOptions Options = new()
-        {
-            IncludeFields = true
-        };
         public ABparameters()
         {
             ValueTemplate=new List<ValueTemplateItem>();
@@ -401,9 +416,8 @@ namespace Gobang
                 {
                     for(int j = 0; j < MaxPlayerBoardTemplate[t].Pattern.GetLength(1); j++)
                     {
-                        MaxPlayerBoardTemplate[t].Pattern[i,j]=MaxPlayerBoardTemplate[t].Pattern[i,j]!=0?
-                                (MaxPlayerBoardTemplate[t].Pattern[i,j]==1?maxPlayer:minPlayer):
-                                MaxPlayerBoardTemplate[t].Pattern[i,j];
+                        if(MaxPlayerBoardTemplate[t].Pattern[i,j]==1)   MaxPlayerBoardTemplate[t].Pattern[i,j]=maxPlayer;
+                        if(MaxPlayerBoardTemplate[t].Pattern[i,j]==-1)  MaxPlayerBoardTemplate[t].Pattern[i,j]=minPlayer;
                     }
                 }
             }
@@ -413,12 +427,93 @@ namespace Gobang
                 {
                     for(int j = 0; j < MinPlayerBoardTemplate[t].Pattern.GetLength(1); j++)
                     {
-                        MinPlayerBoardTemplate[t].Pattern[i,j]=MinPlayerBoardTemplate[t].Pattern[i,j]!=0?
-                                (MinPlayerBoardTemplate[t].Pattern[i,j]==1?maxPlayer:minPlayer):
-                                MinPlayerBoardTemplate[t].Pattern[i,j];
+                        if(MinPlayerBoardTemplate[t].Pattern[i,j]==1)   MinPlayerBoardTemplate[t].Pattern[i,j]=maxPlayer;
+                        if(MinPlayerBoardTemplate[t].Pattern[i,j]==-1)  MinPlayerBoardTemplate[t].Pattern[i,j]=minPlayer;
                     }
                 }
             }
+        }
+    }
+    public class Int2DArrayConverter : JsonConverter<int[,]>
+    {
+        public override int[,] Read(ref Utf8JsonReader reader, System.Type typeToConvert, JsonSerializerOptions options)
+        {
+            // 利用 System.Text.Json 先反序列化为 List<List<int>>
+            var jagged = JsonSerializer.Deserialize<List<List<int>>>(ref reader, options);
+            if (jagged == null || jagged.Count == 0)
+            {
+                throw new JsonException("解析二维数组失败，数据为空。");
+            }
+
+            int rows = jagged.Count;
+            int cols = jagged[0].Count;
+            var result = new int[rows, cols];
+
+            for (int i = 0; i < rows; i++)
+            {
+                if (jagged[i].Count != cols)
+                    throw new JsonException("二维数组的每行长度必须一致。");
+                for (int j = 0; j < cols; j++)
+                {
+                    result[i, j] = jagged[i][j];
+                }
+            }
+            return result;
+        }
+        public override void Write(Utf8JsonWriter writer, int[,] value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            for (int i = 0; i < value.GetLength(0); i++)
+            {
+                writer.WriteStartArray();
+                for (int j = 0; j < value.GetLength(1); j++)
+                {
+                    writer.WriteNumberValue(value[i, j]);
+                }
+                writer.WriteEndArray();
+            }
+            writer.WriteEndArray();
+        }
+    }
+    public class Float2DArrayConverter : JsonConverter<float[,]>
+    {
+        public override float[,] Read(ref Utf8JsonReader reader, System.Type typeToConvert, JsonSerializerOptions options)
+        {
+            // 利用 System.Text.Json 先反序列化为 List<List<int>>
+            var jagged = JsonSerializer.Deserialize<List<List<float>>>(ref reader, options);
+            if (jagged == null || jagged.Count == 0)
+            {
+                throw new JsonException("解析二维数组失败，数据为空。");
+            }
+
+            int rows = jagged.Count;
+            int cols = jagged[0].Count;
+            var result = new float[rows, cols];
+
+            for (int i = 0; i < rows; i++)
+            {
+                if (jagged[i].Count != cols)
+                    throw new JsonException("二维数组的每行长度必须一致。");
+                for (int j = 0; j < cols; j++)
+                {
+                    result[i, j] = jagged[i][j];
+                }
+            }
+            return result;
+        }
+        public override void Write(Utf8JsonWriter writer, float[,] value, JsonSerializerOptions options)
+        {
+            writer.WriteStartArray();
+            for (int i = 0; i < value.GetLength(0); i++)
+            {
+                writer.WriteStartArray();
+                for (int j = 0; j < value.GetLength(1); j++)
+                {
+                    writer.WriteNumberValue(value[i, j]);
+                }
+                writer.WriteEndArray();
+            }
+            writer.WriteEndArray();
         }
     }
 }
