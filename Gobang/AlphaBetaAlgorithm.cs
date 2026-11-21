@@ -76,7 +76,7 @@ namespace Gobang
         /// </summary>
         /// <param name="board">棋盘状态</param>
         /// <param name="extraction">输出变量，所有行列对角线的提取</param>
-        private void GetExtraction(in int[,] board,out List<int>[] extraction)
+        private static void GetExtraction(in int[,] board,out List<int>[] extraction)
         {
             extraction=new List<int>[13*2+(13*2-1)*2];
             extraction[0]=new List<int>{2,board[0,0],board[0,1],board[0,2],board[0,3],board[0,4],board[0,5],board[0,6],board[0,7],board[0,8],board[0,9],board[0,10],board[0,11],board[0,12],2};

@@ -53,6 +53,23 @@ namespace Gobang
                 }
             }
         }
+        /// <summary>
+        /// a从index开始的子数组是否与b相同
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="a"></param>
+        /// <param name="b"></param>
+        /// <param name="index"></param>
+        /// <returns></returns>
+        static public bool ListMatch<T>(List<T> a,List<T> b,int index)where T:IComparisonOperators<T,T,bool>
+        {
+            if(a.Count<b.Count+index) return false;
+            for(int i = index; i < b.Count + index; i++)
+            {
+                if(!(a[i]==b[i-index])) return false;
+            }
+            return true;
+        }
     }
     public class Gobang
     {
