@@ -10,11 +10,13 @@ using System.Data;
 using System.Text.Json.Serialization;
 using Google.Protobuf.WellKnownTypes;
 
+
 namespace Gobang
 {
+    
     public class AlphaBetaAlgorithm
     {
-        const float INF=5000000F;
+        const float INF = 5000000F;
         public int MaxPlayer,MinPlayer;
         public float ChooseRate=0.9F;
         public int MaxDepth;

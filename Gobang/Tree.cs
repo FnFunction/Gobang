@@ -85,9 +85,9 @@ namespace Gobang
         /// </summary>
         /// <param name="path"></param>
         /// <returns></returns>
-        public bool AddChild(TreePath path,T value)
+        public TreePath AddChild(TreePath path,T value)
         {
-            if(tree.ContainsKey(path)==false)   return false;
+            if(tree.ContainsKey(path)==false)   throw new NullReferenceException("Can't find treePath");
             int pathLength=path.Count;
             TreePath childPath=[.. path, 0];
             while (tree.ContainsKey(childPath) == true)
@@ -95,7 +95,7 @@ namespace Gobang
                 childPath[pathLength]++;
             }
             tree[childPath]=value;
-            return true;
+            return childPath;
         }
         /// <summary>
         /// 在指定位置插入子树(会替换指定位置元素)
@@ -103,9 +103,9 @@ namespace Gobang
         /// <param name="path"></param>
         /// <param name="childTree"></param>
         /// <returns></returns>
-        public bool AddChildTree(TreePath path,Tree<T> childTree)
+        public void AddChildTree(TreePath path,Tree<T> childTree)
         {
-            if(tree.ContainsKey(path)==false)   return false;
+            if(tree.ContainsKey(path)==false)   throw new NullReferenceException("Can't find treePath");
             DeleteTree(path);
             List<(TreePath path,T value)> allChildTreePath=childTree.GetAllNode();
             foreach(var item in allChildTreePath)
@@ -114,7 +114,7 @@ namespace Gobang
                 _path.AddRange(path);
                 tree[_path]=item.value;
             }
-            return true;
+            return;
         }
         public List<(TreePath path,T value)> GetAllNode()
         {
@@ -142,6 +142,50 @@ namespace Gobang
         public Tree<T> GetChildTree(TreePath path)
         {
             return new Tree<T>(this,path);
+        }
+        public List<TreePath> GetChildPath(TreePath path)
+        {
+            List<TreePath> treePaths=new List<TreePath>();
+            int num=0;
+            TreePath _path=[..path,num];
+            while (tree.ContainsKey(_path))
+            {
+                num++;
+                treePaths.Add(_path);
+                _path=[..path,num];
+            }
+            return treePaths;
+        }
+        public List<T> GetChildValue(TreePath path)
+        {
+            List<T> treeV=new List<T>();
+            int num=0;
+            TreePath _path=[..path,num];
+            while (tree.ContainsKey(_path))
+            {
+                num++;
+                treeV.Add(tree[_path]);
+                _path=[..path,num];
+            }
+            return treeV;
+        }
+        public bool IsLeaf(TreePath path)
+        {
+            TreePath _path=[..path,0];
+            return !tree.ContainsKey(_path);
+        }
+        public List<(TreePath treePath,T value)> GetChildNode(TreePath path)
+        {
+            List<(TreePath treePath,T value)> nodes=new List<(TreePath treePath, T value)>();
+            int num=0;
+            TreePath _path=[..path,num];
+            while (tree.ContainsKey(_path))
+            {
+                num++;
+                nodes.Add((_path,tree[_path]));
+                _path=[..path,num];
+            }
+            return nodes;
         }
     }
 }
