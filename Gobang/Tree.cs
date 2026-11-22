@@ -17,13 +17,10 @@ namespace Gobang
         }
         public override int GetHashCode()
         {
-            int hash=0,t=1;
-            foreach(int n in this)
-            {
-                hash+=n*t;
-                t*=10;
-            }
-            return hash;
+            var hc = new HashCode();
+            foreach (int n in this)
+                hc.Add(n);
+            return hc.ToHashCode();
         }
         public TreePath(IEnumerable<int> items):base(items){ }
         public TreePath():base(){}
@@ -38,18 +35,13 @@ namespace Gobang
             tree=new Dictionary<TreePath, T>();
             tree[new TreePath()]=root;
         }
-        public Tree(int size,T root)
-        {
-            tree=new Dictionary<TreePath, T>();
-            tree[new TreePath()]=root;
-        }
         public Tree(in Tree<T> otherTree,TreePath path)
         {
             tree=new Dictionary<TreePath, T>();
             tree[new TreePath()]=otherTree[path];
             foreach(var keyValuePair in otherTree.GetAllNode())
             {
-                var _path=keyValuePair.path;
+                var _path=new TreePath(keyValuePair.path);
                 if (MathPlus.ListMatch(_path, path, 0))
                 {
                     _path.RemoveRange(0,path.Count);
@@ -61,8 +53,7 @@ namespace Gobang
         {
             get
             {
-                    return tree[path];
-
+                    return tree[path];   
             }
             set
             {
@@ -71,13 +62,8 @@ namespace Gobang
         }
         public void DeleteTree(TreePath path)
         {
-            foreach(var keyValuePair in tree)
-            {
-                if (MathPlus.ListMatch(keyValuePair.Key, path, 0) == true)
-                {
-                    tree.Remove(keyValuePair.Key);
-                }
-            }
+            foreach (var k in tree.Keys.Where(k => MathPlus.ListMatch(k, path, 0)).ToArray())
+                tree.Remove(k);
         }
 
         /// <summary>
@@ -110,8 +96,7 @@ namespace Gobang
             List<(TreePath path,T value)> allChildTreePath=childTree.GetAllNode();
             foreach(var item in allChildTreePath)
             {
-                TreePath _path=item.path;
-                _path.AddRange(path);
+                TreePath _path=[..path,..item.path];
                 tree[_path]=item.value;
             }
             return;

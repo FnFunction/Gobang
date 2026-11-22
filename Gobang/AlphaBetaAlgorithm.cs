@@ -41,7 +41,7 @@ namespace Gobang
             Parameters.Init(MaxPlayer,MinPlayer);
             MaxDepth=depth;
             alphaBetaSearchTree=new AlphaBetaSearchTree<GobangState, GobangAction>(
-                MaxDepth,GetNextBoard,GetLastBoard,
+                MaxDepth,GobangState.GetNextBoard,GobangState.GetLastBoard,
                 GetNextActions,V, IsEnd, new GobangState(),MaxPlayer==1
                 ,new GobangAction(),INF:INF
             );
@@ -169,16 +169,6 @@ namespace Gobang
         {
             return Gobang.IsEnd(gobangState.board,gobangState.lastPlaceI,gobangState.lastPlaceJ);
         }
-        public void GetNextBoard(in GobangState state,GobangAction action)
-        {
-            state[action.I,action.J]=state.color;
-            state.color=-state.color;
-        }
-        public void GetLastBoard(in GobangState state,GobangAction action)
-        {
-            state[action.I,action.J]=0;
-            state.color=-state.color;
-        }
         /// <summary>
         /// 计算最优解
         /// </summary>
@@ -297,10 +287,12 @@ namespace Gobang
     {
         public int[,] board=new int[13,13];
         public int lastPlaceI,lastPlaceJ;
+        public List<(int I,int J)> steps;
         public int color=1;
         public GobangState(){
             lastPlaceI=-1;
             lastPlaceJ=-1;
+            steps=new List<(int I, int J)>();
         }
         public GobangState(Gobang gobang)
         {
@@ -308,6 +300,7 @@ namespace Gobang
             color=gobang.NowPLayer;
             lastPlaceI=gobang.lastPlaceI;
             lastPlaceJ=gobang.lastPlaceJ;
+            steps=new List<(int I, int J)>();
         }
         public int this[int i,int j]
         {
@@ -319,6 +312,20 @@ namespace Gobang
             {
                 board[i,j]=value;
             }
+        }
+        public static void GetNextBoard(in GobangState state,GobangAction action)
+        {
+            state[action.I,action.J]=state.color;
+            state.steps.Add((action.I,action.J));
+            (state.lastPlaceI,state.lastPlaceJ)=state.steps[state.steps.Count-1];
+            state.color=-state.color;
+        }
+        public static void GetLastBoard(in GobangState state,GobangAction action)
+        {
+            state[action.I,action.J]=0;
+            state.steps.RemoveAt(state.steps.Count-1);
+            (state.lastPlaceI,state.lastPlaceJ)=state.steps[state.steps.Count-1];
+            state.color=-state.color;
         }
     }
     public class GobangAction
@@ -343,16 +350,17 @@ namespace Gobang
         }
         public static bool operator ==(GobangAction? action1,GobangAction? action2)
         {
-            if(action1==null && action2==null)  return true;
-            if(action1!=null && action2==null)  return false;
-            if(action1==null && action2!=null)  return false;
+            
+            if(action1 is null && action2 is null)  return true;
+            if(action1 is not null && action2 is null)  return false;
+            if(action1 is null && action2 is not null)  return false;
             return (action1!.I==action2!.I)&&(action1!.J==action2!.J);
         }
         public static bool operator !=(GobangAction? action1,GobangAction? action2)
         {
-            if(action1==null && action2==null)  return false;
-            if(action1!=null && action2==null)  return true;
-            if(action1==null && action2!=null)  return true;
+            if(action1 is null && action2 is null)  return false;
+            if(action1 is not null && action2 is null)  return true;
+            if(action1 is null && action2 is not null)  return true;
             return (action1!.I!=action2!.I)||(action1!.J!=action2!.J);
         }
         public bool Equals(GobangAction? gobangAction)

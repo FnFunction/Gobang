@@ -100,7 +100,11 @@ namespace Gobang
             int sum=0;
             for(int k = min; k <= max; k++)
             {
-                if(board[lastPlaceI,k]==color) sum+=1;
+                if(board[lastPlaceI,k]==color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
                 if(sum>=5)  return true;
             }
@@ -111,7 +115,11 @@ namespace Gobang
             sum=0;
             for(int k = min; k <= max; k++)
             {
-                if(board[k,lastPlaceJ]==color) sum+=1;
+                if(board[k,lastPlaceJ]==color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
                 if(sum>=5)  return true;
             }
@@ -121,18 +129,24 @@ namespace Gobang
             for(int k = -4; k <= 4; k++)
             {
                 if(lastPlaceI+k<0 || lastPlaceI+k>12 ||lastPlaceJ+k<0 ||lastPlaceJ+k>12)    continue;
-                if(board[lastPlaceI+k,lastPlaceJ+k]==color) sum+=1;
+                if(board[lastPlaceI+k,lastPlaceJ+k]==color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
-                if(sum>=5)  return true;
             }
             if(sum>=5)  return true;
             sum=0;
             for(int k = -4; k <= 4; k++)
             {
                 if(lastPlaceI+k<0 || lastPlaceI+k>12 ||lastPlaceJ-k<0 ||lastPlaceJ-k>12)    continue;
-                if(board[lastPlaceI+k,lastPlaceJ-k]==color) sum+=1;
+                if (board[lastPlaceI + k, lastPlaceJ - k] == color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
-                if(sum>=5)  return true;
             }
             if(sum>=5)  return true;
             return false;
@@ -190,48 +204,62 @@ namespace Gobang
             if(x<0||x>=13||y<0||y>=13)  return false;
             return true;
         }
-        static public bool IsEnd(int[,] _board,int _lastPlacei,int _lastPlacej)
+        static public bool IsEnd(int[,] board,int lastPlaceI,int lastPlaceJ)
         {
-            int color=_board[_lastPlacei,_lastPlacej];
-            if (color == 0)
-            {
-                return false;
-            }
+            if(lastPlaceI==-1||lastPlaceJ==-1)  return false;
+            int color=board[lastPlaceI,lastPlaceJ];
             //five in row
-            int min=Math.Max(_lastPlacej-4,0);
-            int max=Math.Min(_lastPlacej+4,12);
+            int min=Math.Max(lastPlaceJ-4,0);
+            int max=Math.Min(lastPlaceJ+4,12);
             int sum=0;
             for(int k = min; k <= max; k++)
             {
-                if(_board[_lastPlacei,k]==color) sum+=1;
+                if(board[lastPlaceI,k]==color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
                 if(sum>=5)  return true;
             }
-            
+            if(sum>=5)  return true;
             //five in col
-            min=Math.Max(_lastPlacei-4,0);
-            max=Math.Min(_lastPlacei+4,12);
+            min=Math.Max(lastPlaceI-4,0);
+            max=Math.Min(lastPlaceI+4,12);
             sum=0;
             for(int k = min; k <= max; k++)
             {
-                if(_board[k,_lastPlacej]==color) sum+=1;
+                if(board[k,lastPlaceJ]==color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
+                if(sum>=5)  return true;
             }
             if(sum>=5)  return true;
             //five in d
             sum=0;
             for(int k = -4; k <= 4; k++)
             {
-                if(_lastPlacei+k<0 || _lastPlacei+k>12 ||_lastPlacej+k<0 ||_lastPlacej+k>12)    continue;
-                if(_board[_lastPlacei+k,_lastPlacej+k]==color) sum+=1;
+                if(lastPlaceI+k<0 || lastPlaceI+k>12 ||lastPlaceJ+k<0 ||lastPlaceJ+k>12)    continue;
+                if(board[lastPlaceI+k,lastPlaceJ+k]==color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
             }
             if(sum>=5)  return true;
             sum=0;
             for(int k = -4; k <= 4; k++)
             {
-                if(_lastPlacei+k<0 || _lastPlacei+k>12 ||_lastPlacej-k<0 ||_lastPlacej-k>12)    continue;
-                if(_board[_lastPlacei+k,_lastPlacej-k]==color) sum+=1;
+                if(lastPlaceI+k<0 || lastPlaceI+k>12 ||lastPlaceJ-k<0 ||lastPlaceJ-k>12)    continue;
+                if (board[lastPlaceI + k, lastPlaceJ - k] == color)
+                {
+                    sum++;
+                    if(sum>=5)  return true;
+                }
                 else sum=0;
             }
             if(sum>=5)  return true;

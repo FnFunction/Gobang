@@ -16,8 +16,8 @@ namespace Gobang
     public class AlphaBetaSearchTree<State,Action>
             where Action:IEqualityOperators<Action,Action,bool>
     {
-        public delegate void GetNextState(in State state,Action action);
-        public delegate void GetLastState(in State state,Action action);
+        public delegate void GetNextState(ref State state,Action action);
+        public delegate void GetLastState(ref State state,Action action);
         public delegate Action[] GetNextAction(in State state);
         public delegate float GetValue(in State state);
         public delegate bool IsEnd(in State state);
@@ -70,11 +70,12 @@ namespace Gobang
             {
                 if(action == searchTree[item].action)
                 {
-                    getNextState(RootState,action);
+                    getNextState(ref RootState,action);
                     searchTree=searchTree.GetChildTree(item);
+                    return;
                 }
             }
-            getNextState(RootState,action);
+            getNextState(ref RootState,action);
             (Action action, float value, bool isMaxPlayer) treeRoot=searchTree[new TreePath()];
             treeRoot.action=action;
             treeRoot.isMaxPlayer=!treeRoot.isMaxPlayer;
@@ -108,19 +109,19 @@ namespace Gobang
                     for(int i = 0; i < nextAction.Count; i++)
                     {
                         var item=nextAction[i];
-                        getNextState(state,item.value.action);
+                        getNextState(ref state,item.value.action);
                         float _v=Search(item.treePath,ref state,alpha,beta);
-                        getLastState(state,item.value.action);
+                        getLastState(ref state,item.value.action);
                         v=MathF.Max(v,_v);
                         alpha=MathF.Max(v,alpha);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,v,true);
+                            searchTree[path]=(searchTree[path].action,alpha,true);
                             return alpha;
                         }
                     }
-                    searchTree[path]=(searchTree[path].action,v,true);
-                    return v;
+                    searchTree[path]=(searchTree[path].action,alpha,true);
+                    return alpha;
                 }
                 else
                 {
@@ -133,20 +134,20 @@ namespace Gobang
                         (Action action, float value, bool isMaxPlayer) item=
                             (action,0.0F,false);
                         var _path=searchTree.AddChild(path,item);
-                        getNextState(state,action);
+                        getNextState(ref state,action);
                         float _v=Search(_path,ref state,alpha,beta);
-                        getLastState(state,action);
+                        getLastState(ref state,action);
                         v=MathF.Max(v,_v);
                         alpha=MathF.Max(v,alpha);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,v,true);
+                            searchTree[path]=(searchTree[path].action,alpha,true);
                             return alpha;
                         }
                     }
 
-                    searchTree[path]=(searchTree[path].action,v,true);
-                    return v;
+                    searchTree[path]=(searchTree[path].action,alpha,true);
+                    return alpha;
                 }
             }
             else
@@ -158,19 +159,19 @@ namespace Gobang
                     for(int i = 0; i < nextAction.Count; i++)
                     {
                         var item=nextAction[i];
-                        getNextState(state,item.value.action);
+                        getNextState(ref state,item.value.action);
                         float _v=Search(item.treePath,ref state,alpha,beta);
-                        getLastState(state,item.value.action);
+                        getLastState(ref state,item.value.action);
                         v=MathF.Min(v,_v);
-                        alpha=MathF.Min(v,beta);
+                        beta=MathF.Min(v,beta);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,v,false);
-                            return alpha;
+                            searchTree[path]=(searchTree[path].action,beta,false);
+                            return beta;
                         }
                     }
-                    searchTree[path]=(searchTree[path].action,v,false);
-                    return v;
+                    searchTree[path]=(searchTree[path].action,beta,false);
+                    return beta;
                 }
                 else
                 {
@@ -183,19 +184,19 @@ namespace Gobang
                         (Action action, float value, bool isMaxPlayer) item=
                             (action,0.0F,true);
                         var _path=searchTree.AddChild(path,item);
-                        getNextState(state,action);
+                        getNextState(ref state,action);
                         float _v=Search(_path,ref state,alpha,beta);
-                        getLastState(state,action);
+                        getLastState(ref state,action);
                         v=MathF.Min(v,_v);
-                        alpha=MathF.Min(v,alpha);
+                        beta=MathF.Min(v,beta);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,v,false);
-                            return alpha;
+                            searchTree[path]=(searchTree[path].action,beta,false);
+                            return beta;
                         }
                     }
-                    searchTree[path]=(searchTree[path].action,v,false);
-                    return v;
+                    searchTree[path]=(searchTree[path].action,beta,false);
+                    return beta;
                 }
             }
         }
@@ -205,7 +206,7 @@ namespace Gobang
         /// <returns></returns>
         public Action GetAction()
         {
-            Search(new TreePath(),ref RootState,INF,-INF);
+            Search(new TreePath(),ref RootState,-INF,INF);
             var actions=searchTree.GetChildValue(new TreePath());
             var root=searchTree[new TreePath()];
             if (root.isMaxPlayer == true)
