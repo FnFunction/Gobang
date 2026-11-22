@@ -8,15 +8,18 @@ namespace Gobang
 {
     public class HumanMachineGame
     {
-        public delegate (int,int) Calculate(in Gobang gobang);
+        public delegate (int,int) Calculate();
+        public delegate void InputStep((int,int) step);
         Calculate AiCalculate;
+        InputStep AiInputStep;
         public Gobang gobang=new Gobang();
         public int HumanPlayer,AiPlayer;
-        public HumanMachineGame(int humanPlayer,int aiPlayer,Calculate aiCalculate)
+        public HumanMachineGame(int humanPlayer,int aiPlayer,Calculate aiCalculate,InputStep inputStep)
         {
             HumanPlayer=humanPlayer;
             AiPlayer=aiPlayer;
             AiCalculate=aiCalculate;
+            AiInputStep=inputStep;
         }
         public void Play()
         {
@@ -46,12 +49,13 @@ namespace Gobang
                             Console.WriteLine("列号不是有效整数");
                             continue;
                         }
-                    } 
+                    }
+                    AiInputStep((i-1,j-1));
                 }
                 else
                 {
                     int i,j;
-                    (i,j)=AiCalculate(gobang);
+                    (i,j)=AiCalculate();
                     gobang.Place(i,j);
                 }
             }

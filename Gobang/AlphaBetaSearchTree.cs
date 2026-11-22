@@ -13,12 +13,12 @@ namespace Gobang
     /// </summary>
     /// <typeparam name="Action">动作</typeparam>
     /// <typeparam name="State">状态</typeparam>
-    public class AlphaBetaSearchTree<Action,State>
-            where Action:IComparisonOperators<Action,Action,bool>
+    public class AlphaBetaSearchTree<State,Action>
+            where Action:IEqualityOperators<Action,Action,bool>
     {
-        public delegate void GetNextState(ref State state,Action action);
-        public delegate void GetLastState(ref State state,Action action);
-        public delegate Action[] GetNextAction(ref State state);
+        public delegate void GetNextState(in State state,Action action);
+        public delegate void GetLastState(in State state,Action action);
+        public delegate Action[] GetNextAction(in State state);
         public delegate float GetValue(in State state);
         public delegate bool IsEnd(in State state);
 
@@ -70,11 +70,11 @@ namespace Gobang
             {
                 if(action == searchTree[item].action)
                 {
-                    getNextState(ref RootState,action);
+                    getNextState(RootState,action);
                     searchTree=searchTree.GetChildTree(item);
                 }
             }
-            getNextState(ref RootState,action);
+            getNextState(RootState,action);
             (Action action, float value, bool isMaxPlayer) treeRoot=searchTree[new TreePath()];
             treeRoot.action=action;
             treeRoot.isMaxPlayer=!treeRoot.isMaxPlayer;
@@ -108,9 +108,9 @@ namespace Gobang
                     for(int i = 0; i < nextAction.Count; i++)
                     {
                         var item=nextAction[i];
-                        getNextState(ref state,item.value.action);
+                        getNextState(state,item.value.action);
                         float _v=Search(item.treePath,ref state,alpha,beta);
-                        getLastState(ref state,item.value.action);
+                        getLastState(state,item.value.action);
                         v=MathF.Max(v,_v);
                         alpha=MathF.Max(v,alpha);
                         if (alpha >= beta)
@@ -125,7 +125,7 @@ namespace Gobang
                 else
                 {
                     float v=-INF;
-                    var nextAction=getNextAction(ref state);
+                    var nextAction=getNextAction(state);
                     
                     for(int i = 0; i < nextAction.Length; i++)
                     {
@@ -133,9 +133,9 @@ namespace Gobang
                         (Action action, float value, bool isMaxPlayer) item=
                             (action,0.0F,false);
                         var _path=searchTree.AddChild(path,item);
-                        getNextState(ref state,action);
+                        getNextState(state,action);
                         float _v=Search(_path,ref state,alpha,beta);
-                        getLastState(ref state,action);
+                        getLastState(state,action);
                         v=MathF.Max(v,_v);
                         alpha=MathF.Max(v,alpha);
                         if (alpha >= beta)
@@ -158,9 +158,9 @@ namespace Gobang
                     for(int i = 0; i < nextAction.Count; i++)
                     {
                         var item=nextAction[i];
-                        getNextState(ref state,item.value.action);
+                        getNextState(state,item.value.action);
                         float _v=Search(item.treePath,ref state,alpha,beta);
-                        getLastState(ref state,item.value.action);
+                        getLastState(state,item.value.action);
                         v=MathF.Min(v,_v);
                         alpha=MathF.Min(v,beta);
                         if (alpha >= beta)
@@ -175,7 +175,7 @@ namespace Gobang
                 else
                 {
                     float v=INF;
-                    var nextAction=getNextAction(ref state);
+                    var nextAction=getNextAction(state);
                     
                     for(int i = 0; i < nextAction.Length; i++)
                     {
@@ -183,9 +183,9 @@ namespace Gobang
                         (Action action, float value, bool isMaxPlayer) item=
                             (action,0.0F,true);
                         var _path=searchTree.AddChild(path,item);
-                        getNextState(ref state,action);
+                        getNextState(state,action);
                         float _v=Search(_path,ref state,alpha,beta);
-                        getLastState(ref state,action);
+                        getLastState(state,action);
                         v=MathF.Min(v,_v);
                         alpha=MathF.Min(v,alpha);
                         if (alpha >= beta)

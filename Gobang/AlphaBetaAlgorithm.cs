@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.VisualBasic;
 using System.IO;
 using System.Text.Json;
+using System.Numerics;
 using System.Data;
 using System.Text.Json.Serialization;
 using Google.Protobuf.WellKnownTypes;
@@ -30,6 +31,7 @@ namespace Gobang
         /// 参数
         /// </summary>
         public ABparameters Parameters;
+        public AlphaBetaSearchTree<GobangState,GobangAction> alphaBetaSearchTree;
         public AlphaBetaAlgorithm(int maxPlayer,int minPlayer,string path,int depth)
         {
             MaxPlayer=maxPlayer;
@@ -38,6 +40,11 @@ namespace Gobang
             Parameters.ImportData(path);
             Parameters.Init(MaxPlayer,MinPlayer);
             MaxDepth=depth;
+            alphaBetaSearchTree=new AlphaBetaSearchTree<GobangState, GobangAction>(
+                MaxDepth,GetNextBoard,GetLastBoard,
+                GetNextActions,V, IsEnd, new GobangState(),MaxPlayer==1
+                ,new GobangAction(),INF:INF
+            );
         }
         public void Init(int maxPlayer,int minPlayer,string path)
         {
@@ -51,11 +58,11 @@ namespace Gobang
         /// </summary>
         /// <param name="board">本轮棋盘状态</param>
         /// <returns>对max玩家的V值</returns>
-        public float V(in int[,] board)
+        public float V(in GobangState gobangState)
         {
             float sum_v=0F;
             List<int>[] extraction;
-            GetExtraction(board,out extraction);
+            GetExtraction(gobangState,out extraction);
             for(int i = 0; i < extraction.Length; i++)
             {
                 var array=extraction[i];
@@ -78,7 +85,7 @@ namespace Gobang
         /// </summary>
         /// <param name="board">棋盘状态</param>
         /// <param name="extraction">输出变量，所有行列对角线的提取</param>
-        private static void GetExtraction(in int[,] board,out List<int>[] extraction)
+        private static void GetExtraction(in GobangState board,out List<int>[] extraction)
         {
             extraction=new List<int>[13*2+(13*2-1)*2];
             extraction[0]=new List<int>{2,board[0,0],board[0,1],board[0,2],board[0,3],board[0,4],board[0,5],board[0,6],board[0,7],board[0,8],board[0,9],board[0,10],board[0,11],board[0,12],2};
@@ -158,37 +165,34 @@ namespace Gobang
             extraction[74]=new List<int>{2,board[11,12],board[12,11],2};
             extraction[75]=new List<int>{2,board[12,12],2};
         }
+        public static bool IsEnd(in GobangState gobangState)
+        {
+            return Gobang.IsEnd(gobangState.board,gobangState.lastPlaceI,gobangState.lastPlaceJ);
+        }
+        public void GetNextBoard(in GobangState state,GobangAction action)
+        {
+            state[action.I,action.J]=state.color;
+            state.color=-state.color;
+        }
+        public void GetLastBoard(in GobangState state,GobangAction action)
+        {
+            state[action.I,action.J]=0;
+            state.color=-state.color;
+        }
         /// <summary>
         /// 计算最优解
         /// </summary>
         /// <param name="gobang">局面状态</param>
         /// <returns></returns>
-        public (int,int) Calculate(in Gobang gobang)
+        public (int,int) Calculate()
         {
-            NodeNum=1;
-            CutNum=0;
-            int[,] board=(int[,])gobang.board.Clone();
-            List<(int LastPlaceI,int LastPlaceJ,float Weight)> nextBoard;
-            GetNextBoard(gobang.board,gobang.lastPlaceI,gobang.lastPlaceJ,out nextBoard);
-            float alpha=-INF,beta=INF;
-            int maxI=-1,maxJ=-1;
-            foreach(var item in nextBoard)
-            {
-                board[item.LastPlaceI,item.LastPlaceJ]=MaxPlayer;
-                var v=Search(board,alpha,beta,false,item.LastPlaceI,item.LastPlaceJ,0);
-                board[item.LastPlaceI,item.LastPlaceJ]=0;
-                if (v > alpha)
-                {
-                    maxI=item.LastPlaceI;
-                    maxJ=item.LastPlaceJ;
-                    alpha=v;
-                    CutNum++;
-                }
-                if(alpha>=beta) break;
-            }
-            Console.WriteLine($"剪枝次数:{CutNum}");
-            Console.WriteLine($"搜索节点数:{NodeNum}");
-            return (maxI,maxJ);
+            var action=alphaBetaSearchTree.GetAction();
+            alphaBetaSearchTree.Select(action);
+            return (action.I,action.J);
+        }
+        public void InputStep((int I,int J) step)
+        {
+            alphaBetaSearchTree.Select(new GobangAction(step));
         }
         
         /// <summary>
@@ -199,12 +203,12 @@ namespace Gobang
         /// <param name="lastPlaceJ">上一步j</param>
         /// <param name="boards">输出变量:下一步(经过剪切)</param>
         /// <returns></returns>
-        private void GetNextBoard(
-            in int[,] board,int lastPlaceI,int lastPlaceJ,out List<(int LastPlaceI,int LastPlaceJ,float Weight)> boards
+        public GobangAction[] GetNextActions(
+            in GobangState state
         )
         {
-            var color=-board[lastPlaceI,lastPlaceJ];
-
+            var color=state.color;
+            var boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
             if (color == MaxPlayer)
             {
                 float[,] valueBoard=new float[13,13];
@@ -218,27 +222,24 @@ namespace Gobang
                     {
                         for(int J = 0; J < Jmax; J++)
                         {
-                            if (MathPlus.MatrixMatch(pattern, board, I, J, Parameters.comparison))
+                            if (MathPlus.MatrixMatch(pattern, state.board, I, J, Parameters.comparison))
                             {
                                 MathPlus.MatrixAdd(ref valueBoard,value,I,J);
                             }
                         }
                     }
                 }
-                boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
                 for(int i = 0; i < 13; i++)
                 {
                     for(int j = 0; j < 13; j++)
                     {
-                        if(board[i,j]==0)
+                        if(state.board[i,j]==0)
                         {
                             boards.Add((i,j,valueBoard[i,j]*ChooseRate+
-                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,lastPlaceI,j,lastPlaceJ))));
+                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,state.lastPlaceI,j,state.lastPlaceJ))));
                         }
                     }
-                }
-                boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight));
-                if(boards.Count>SearchSize) boards.RemoveRange(SearchSize,boards.Count-SearchSize);                
+                }         
             }
             else
             {
@@ -253,95 +254,33 @@ namespace Gobang
                     {
                         for(int J = 0; J < Jmax; J++)
                         {
-                            if (MathPlus.MatrixMatch(pattern, board, I, J, Parameters.comparison))
+                            if (MathPlus.MatrixMatch(pattern, state.board, I, J, Parameters.comparison))
                             {
                                 MathPlus.MatrixAdd(ref valueBoard,value,I,J);
                             }
                         }
                     }
                 }
-                boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
+                
                 for(int i = 0; i < 13; i++)
                 {
                     for(int j = 0; j < 13; j++)
                     {
-                        if(board[i,j]==0)
+                        if(state.board[i,j]==0)
                         {
                             boards.Add((i,j,valueBoard[i,j]*ChooseRate+
-                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,lastPlaceI,j,lastPlaceJ))));
+                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,state.lastPlaceI,j,state.lastPlaceJ))));
                         }
                     }
                 }
-                boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight));
-                if(boards.Count>SearchSize) boards.RemoveRange(SearchSize,boards.Count-SearchSize);  
             }
-
-        }
-        /// <summary>
-        /// alpha-beta剪枝搜索算法
-        /// </summary>
-        /// <param name="board">本步棋盘状态</param>
-        /// <param name="alpha">alpha</param>
-        /// <param name="beta">beta</param>
-        /// <param name="isMaxPlayer">是否为最大玩家</param>
-        /// <param name="lastPlace_i">上一步位置i</param>
-        /// <param name="lastPlace_j">上一步位置j</param>
-        /// <param name="depth">搜索深度</param>
-        /// <returns></returns>
-        public float Search(int[,] board,float alpha,float beta,bool isMaxPlayer,int lastPlace_i,int lastPlace_j,int depth)
-        {
-            NodeNum++;
-            if (Gobang.IsEnd(board, lastPlace_i, lastPlace_j) == true)
+            boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight)); 
+            GobangAction[] actions=new GobangAction[Math.Min(boards.Count,SearchSize)];
+            for(int i = 0; i < Math.Min(boards.Count, SearchSize); i++)
             {
-                return isMaxPlayer?-50000F:50000F;
-            }   
-            float now_v=V(board);
-            if(depth==MaxDepth)
-            {
-                return now_v;
+                actions[i]=new GobangAction((boards[i].LastPlaceI,boards[i].LastPlaceJ));
             }
-            List<(int PlaceI,int PlaceJ,float Weight)> nextBoardsGet;
-            GetNextBoard(board,lastPlace_i,lastPlace_j,out nextBoardsGet);
-            if (isMaxPlayer == true)
-            {
-                float vMax=-INF;
-                foreach(var item in nextBoardsGet)
-                {
-                    board[item.PlaceI,item.PlaceJ]=MaxPlayer;
-                    var v=Search(
-                        board,alpha,beta,false,item.PlaceI,item.PlaceJ,depth+1
-                    );
-                    board[item.PlaceI,item.PlaceJ]=0;
-                    vMax=MathF.Max(vMax,v);
-                    alpha=MathF.Max(alpha,v);
-                    if (alpha >= beta)
-                    {
-                        CutNum++;
-                        return v;
-                    }
-                }
-                return vMax;
-            }
-            else
-            {
-                float vMin=INF;
-                foreach(var item in nextBoardsGet)
-                {
-                    board[item.PlaceI,item.PlaceJ]=MinPlayer;
-                    var v=Search(
-                        board,alpha,beta,true,item.PlaceI,item.PlaceJ,depth+1
-                    );
-                    board[item.PlaceI,item.PlaceJ]=0;
-                    beta=MathF.Min(beta,v);
-                    vMin=MathF.Min(v,vMin);
-                    if(alpha>=beta) {
-                        CutNum++;
-                        return v;
-                    }
-                }
-                return vMin;
-            }
-            
+            return actions;
         }
     }
     public class ValueTemplateItem
@@ -353,6 +292,94 @@ namespace Gobang
     {
         public required int[,] Pattern{get;set;}
         public required float[,] Value{get;set;}
+    }
+    public class GobangState
+    {
+        public int[,] board=new int[13,13];
+        public int lastPlaceI,lastPlaceJ;
+        public int color=1;
+        public GobangState(){
+            lastPlaceI=-1;
+            lastPlaceJ=-1;
+        }
+        public GobangState(Gobang gobang)
+        {
+            board=(int[,])gobang.board.Clone();
+            color=gobang.NowPLayer;
+            lastPlaceI=gobang.lastPlaceI;
+            lastPlaceJ=gobang.lastPlaceJ;
+        }
+        public int this[int i,int j]
+        {
+            get
+            {
+                return board[i,j];
+            }
+            set
+            {
+                board[i,j]=value;
+            }
+        }
+    }
+    public class GobangAction
+        :IEqualityOperators<GobangAction, GobangAction, bool>, IEquatable<GobangAction>
+    {
+        public int I;
+        public int J;
+        public GobangAction()
+        {
+            I=-1;
+            J=-1;
+        }
+        public GobangAction(Tuple<int,int> tuple)
+        {
+            I=tuple.Item1;
+            J=tuple.Item2;
+        }
+        public GobangAction((int,int) tuple)
+        {
+            I=tuple.Item1;
+            J=tuple.Item2;
+        }
+        public static bool operator ==(GobangAction? action1,GobangAction? action2)
+        {
+            if(action1==null && action2==null)  return true;
+            if(action1!=null && action2==null)  return false;
+            if(action1==null && action2!=null)  return false;
+            return (action1!.I==action2!.I)&&(action1!.J==action2!.J);
+        }
+        public static bool operator !=(GobangAction? action1,GobangAction? action2)
+        {
+            if(action1==null && action2==null)  return false;
+            if(action1!=null && action2==null)  return true;
+            if(action1==null && action2!=null)  return true;
+            return (action1!.I!=action2!.I)||(action1!.J!=action2!.J);
+        }
+        public bool Equals(GobangAction? gobangAction)
+        {
+            return this==gobangAction;
+        }
+        public override bool Equals(object? obj)
+        {
+            if(obj is GobangAction action)
+            {
+                return this==action;
+            }
+            if(obj is Tuple<int,int> tuple)
+            {
+                return this==new GobangAction(tuple);
+            }
+            if(obj is ValueTuple<int, int> vTuple)
+            {
+                return this==new GobangAction(vTuple);
+            }
+            return false;
+        }
+
+        public override int GetHashCode()
+        {
+            throw new NotImplementedException();
+        }
     }
     public class ABparameters
     {
@@ -434,88 +461,6 @@ namespace Gobang
                     }
                 }
             }
-        }
-    }
-    public class Int2DArrayConverter : JsonConverter<int[,]>
-    {
-        public override int[,] Read(ref Utf8JsonReader reader, System.Type typeToConvert, JsonSerializerOptions options)
-        {
-            // 利用 System.Text.Json 先反序列化为 List<List<int>>
-            var jagged = JsonSerializer.Deserialize<List<List<int>>>(ref reader, options);
-            if (jagged == null || jagged.Count == 0)
-            {
-                throw new JsonException("解析二维数组失败，数据为空。");
-            }
-
-            int rows = jagged.Count;
-            int cols = jagged[0].Count;
-            var result = new int[rows, cols];
-
-            for (int i = 0; i < rows; i++)
-            {
-                if (jagged[i].Count != cols)
-                    throw new JsonException("二维数组的每行长度必须一致。");
-                for (int j = 0; j < cols; j++)
-                {
-                    result[i, j] = jagged[i][j];
-                }
-            }
-            return result;
-        }
-        public override void Write(Utf8JsonWriter writer, int[,] value, JsonSerializerOptions options)
-        {
-            writer.WriteStartArray();
-            for (int i = 0; i < value.GetLength(0); i++)
-            {
-                writer.WriteStartArray();
-                for (int j = 0; j < value.GetLength(1); j++)
-                {
-                    writer.WriteNumberValue(value[i, j]);
-                }
-                writer.WriteEndArray();
-            }
-            writer.WriteEndArray();
-        }
-    }
-    public class Float2DArrayConverter : JsonConverter<float[,]>
-    {
-        public override float[,] Read(ref Utf8JsonReader reader, System.Type typeToConvert, JsonSerializerOptions options)
-        {
-            // 利用 System.Text.Json 先反序列化为 List<List<int>>
-            var jagged = JsonSerializer.Deserialize<List<List<float>>>(ref reader, options);
-            if (jagged == null || jagged.Count == 0)
-            {
-                throw new JsonException("解析二维数组失败，数据为空。");
-            }
-
-            int rows = jagged.Count;
-            int cols = jagged[0].Count;
-            var result = new float[rows, cols];
-
-            for (int i = 0; i < rows; i++)
-            {
-                if (jagged[i].Count != cols)
-                    throw new JsonException("二维数组的每行长度必须一致。");
-                for (int j = 0; j < cols; j++)
-                {
-                    result[i, j] = jagged[i][j];
-                }
-            }
-            return result;
-        }
-        public override void Write(Utf8JsonWriter writer, float[,] value, JsonSerializerOptions options)
-        {
-            writer.WriteStartArray();
-            for (int i = 0; i < value.GetLength(0); i++)
-            {
-                writer.WriteStartArray();
-                for (int j = 0; j < value.GetLength(1); j++)
-                {
-                    writer.WriteNumberValue(value[i, j]);
-                }
-                writer.WriteEndArray();
-            }
-            writer.WriteEndArray();
         }
     }
 }
