@@ -21,6 +21,7 @@ namespace Gobang
         public delegate Action[] GetNextAction(in State state);
         public delegate float GetValue(in State state);
         public delegate bool IsEnd(in State state);
+        public record struct SearchNode(Action Action,float Value,bool IsMaxPlayer);
 
         private GetNextState getNextState;
         private GetLastState getLastState;
@@ -36,7 +37,7 @@ namespace Gobang
         /// value:本步值
         /// isMaxPlayer:本步是否为最大化玩家
         /// </summary>
-        public Tree<(Action action,float value,bool isMaxPlayer)> searchTree;
+        public TreeNode<SearchNode> SearchTreeRoot;
         /// <summary>
         /// 初始化函数
         /// </summary>
@@ -55,8 +56,8 @@ namespace Gobang
             this.getValue=getValue;
             this.isEnd=isEnd;
             RootState=rootState;
-            searchTree=new Tree<(Action action, float value, bool isMaxPlayer)>
-                    ((rootAction,getValue(RootState),isRootMaxPlayer));
+            SearchTreeRoot=new TreeNode<SearchNode>();
+
             this.INF=INF;
         }
         /// <summary>
@@ -65,22 +66,17 @@ namespace Gobang
         /// <param name="action">动作</param>
         public void Select(Action action)
         {
-            var nextAction=searchTree.GetChildPath(new TreePath());
-            foreach(var item in nextAction)
+            foreach(var item in SearchTreeRoot.ChildNodes)
             {
-                if(action == searchTree[item].action)
+                if(item.Value.Action==action)
                 {
+                    SearchTreeRoot=item.SetAsRoot();
                     getNextState(ref RootState,action);
-                    searchTree=searchTree.GetChildTree(item);
                     return;
                 }
             }
             getNextState(ref RootState,action);
-            (Action action, float value, bool isMaxPlayer) treeRoot=searchTree[new TreePath()];
-            treeRoot.action=action;
-            treeRoot.isMaxPlayer=!treeRoot.isMaxPlayer;
-            treeRoot.value=0F;
-            searchTree=new Tree<(Action action, float value, bool isMaxPlayer)>(treeRoot);
+            SearchTreeRoot=new TreeNode<SearchNode>();
         }
         /// <summary>
         /// 
@@ -90,37 +86,32 @@ namespace Gobang
         /// <param name="alpha">Alpha</param>
         /// <param name="beta">Beta</param>
         /// <returns>本步值</returns>
-        private float Search(TreePath path,ref State state,float alpha,float beta)
+        private float Search(TreeNode<SearchNode> thisTreeNode,ref State state,float alpha,float beta)
         {
-            if(path.Count==MaxDepth || isEnd(state) == true)
+            if(thisTreeNode.Depth==MaxDepth || isEnd(state) == true)
             {
-                searchTree[path]=(
-                    searchTree[path].action,getValue(state),searchTree[path].isMaxPlayer
-                );
-                return searchTree[path].value;
+                thisTreeNode.Value.Value=getValue(state);
             }
-            (Action action, float value, bool isMaxPlayer) nowNode=searchTree[path];
-            if (nowNode.isMaxPlayer == true)
+            SearchNode nowNode=thisTreeNode.Value;
+            if (nowNode.IsMaxPlayer == true)
             {
-                if (!searchTree.IsLeaf(path))
+                if (!thisTreeNode.IsLeaf())
                 {
                     float v=-INF;
-                    var nextAction=searchTree.GetChildNode(path);
-                    for(int i = 0; i < nextAction.Count; i++)
+                    foreach(var item in thisTreeNode.ChildNodes)
                     {
-                        var item=nextAction[i];
-                        getNextState(ref state,item.value.action);
-                        float _v=Search(item.treePath,ref state,alpha,beta);
-                        getLastState(ref state,item.value.action);
+                        getNextState(ref state,item.Value.Action);
+                        float _v=Search(item,ref state,alpha,beta);
+                        getLastState(ref state,item.Value.Action);
                         v=MathF.Max(v,_v);
                         alpha=MathF.Max(v,alpha);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,alpha,true);
+                            thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
                             return alpha;
                         }
                     }
-                    searchTree[path]=(searchTree[path].action,alpha,true);
+                    thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
                     return alpha;
                 }
                 else
@@ -131,46 +122,43 @@ namespace Gobang
                     for(int i = 0; i < nextAction.Length; i++)
                     {
                         var action=nextAction[i];
-                        (Action action, float value, bool isMaxPlayer) item=
-                            (action,0.0F,false);
-                        var _path=searchTree.AddChild(path,item);
+                        SearchNode item=new SearchNode(action,0.0F,false);
+                        var child=thisTreeNode.AddChild(item);
                         getNextState(ref state,action);
-                        float _v=Search(_path,ref state,alpha,beta);
+                        float _v=Search(child,ref state,alpha,beta);
                         getLastState(ref state,action);
                         v=MathF.Max(v,_v);
                         alpha=MathF.Max(v,alpha);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,alpha,true);
+                            thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
                             return alpha;
                         }
                     }
 
-                    searchTree[path]=(searchTree[path].action,alpha,true);
+                    thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
                     return alpha;
                 }
             }
             else
             {
-                if (!searchTree.IsLeaf(path))
+                if (!thisTreeNode.IsLeaf())
                 {
                     float v=INF;
-                    var nextAction=searchTree.GetChildNode(path);
-                    for(int i = 0; i < nextAction.Count; i++)
+                    foreach(var item in thisTreeNode.ChildNodes)
                     {
-                        var item=nextAction[i];
-                        getNextState(ref state,item.value.action);
-                        float _v=Search(item.treePath,ref state,alpha,beta);
-                        getLastState(ref state,item.value.action);
+                        getNextState(ref state,item.Value.Action);
+                        float _v=Search(item,ref state,alpha,beta);
+                        getLastState(ref state,item.Value.Action);
                         v=MathF.Min(v,_v);
                         beta=MathF.Min(v,beta);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,beta,false);
+                            thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
                             return beta;
                         }
                     }
-                    searchTree[path]=(searchTree[path].action,beta,false);
+                    thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
                     return beta;
                 }
                 else
@@ -181,21 +169,20 @@ namespace Gobang
                     for(int i = 0; i < nextAction.Length; i++)
                     {
                         var action=nextAction[i];
-                        (Action action, float value, bool isMaxPlayer) item=
-                            (action,0.0F,true);
-                        var _path=searchTree.AddChild(path,item);
+                        SearchNode item=new SearchNode(action,0.0F,true);
+                        var child=thisTreeNode.AddChild(item);
                         getNextState(ref state,action);
-                        float _v=Search(_path,ref state,alpha,beta);
+                        float _v=Search(child,ref state,alpha,beta);
                         getLastState(ref state,action);
                         v=MathF.Min(v,_v);
                         beta=MathF.Min(v,beta);
                         if (alpha >= beta)
                         {
-                            searchTree[path]=(searchTree[path].action,beta,false);
+                            thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
                             return beta;
                         }
                     }
-                    searchTree[path]=(searchTree[path].action,beta,false);
+                    thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
                     return beta;
                 }
             }
@@ -206,38 +193,12 @@ namespace Gobang
         /// <returns></returns>
         public Action GetAction()
         {
-            Search(new TreePath(),ref RootState,-INF,INF);
-            var actions=searchTree.GetChildValue(new TreePath());
-            var root=searchTree[new TreePath()];
-            if (root.isMaxPlayer == true)
-            {
-                Action? maxAction=default;
-                float maxV=-INF;
-                foreach(var item in actions)
-                {
-                    if (item.value >= maxV)
-                    {
-                        maxAction=item.action;
-                        maxV=item.value;
-                    }
-                }
-                if(maxAction==null) throw new Exception("Can't find the solution.Good luck");
-                return maxAction;       
-            }
+            Search(SearchTreeRoot,ref RootState,-INF,INF);
+            TreeNode<SearchNode>? nodes=SearchTreeRoot.ChildNodes.MaxBy(t=>t.Value.Value);
+            if(nodes==null) throw new Exception("Can't find best action for unknow reason");
             else
             {
-                Action? minAction=default;
-                float minV=INF;
-                foreach(var item in actions)
-                {
-                    if (item.value <= minV)
-                    {
-                        minAction=item.action;
-                        minV=item.value;
-                    }
-                }
-                if(minAction==null) throw new Exception("Can't find the solution.Good luck");
-                return minAction;     
+                return nodes!.Value.Action;
             }
         }
     }
