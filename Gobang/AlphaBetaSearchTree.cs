@@ -56,7 +56,10 @@ namespace Gobang
             this.getValue=getValue;
             this.isEnd=isEnd;
             RootState=rootState;
-            SearchTreeRoot=new TreeNode<SearchNode>();
+            SearchTreeRoot=new TreeNode<SearchNode>()
+            {
+                Value=new SearchNode(rootAction,0.0F,isRootMaxPlayer)
+            };
 
             this.INF=INF;
         }
@@ -76,7 +79,10 @@ namespace Gobang
                 }
             }
             getNextState(ref RootState,action);
-            SearchTreeRoot=new TreeNode<SearchNode>();
+            SearchTreeRoot=new TreeNode<SearchNode>()
+            {
+                Value=new SearchNode(action,0.0F,!SearchTreeRoot.Value.IsMaxPlayer)
+            };
         }
         /// <summary>
         /// 
@@ -90,101 +96,63 @@ namespace Gobang
         {
             if(thisTreeNode.Depth==MaxDepth || isEnd(state) == true)
             {
-                thisTreeNode.Value.Value=getValue(state);
+                thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,getValue(state),thisTreeNode.Value.IsMaxPlayer);
+                return getValue(state);
             }
             SearchNode nowNode=thisTreeNode.Value;
             if (nowNode.IsMaxPlayer == true)
             {
-                if (!thisTreeNode.IsLeaf())
+                float v=-INF;
+                if (thisTreeNode.IsLeaf())
                 {
-                    float v=-INF;
-                    foreach(var item in thisTreeNode.ChildNodes)
-                    {
-                        getNextState(ref state,item.Value.Action);
-                        float _v=Search(item,ref state,alpha,beta);
-                        getLastState(ref state,item.Value.Action);
-                        v=MathF.Max(v,_v);
-                        alpha=MathF.Max(v,alpha);
-                        if (alpha >= beta)
-                        {
-                            thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
-                            return alpha;
-                        }
-                    }
-                    thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
-                    return alpha;
-                }
-                else
-                {
-                    float v=-INF;
                     var nextAction=getNextAction(state);
-                    
-                    for(int i = 0; i < nextAction.Length; i++)
+                    foreach(var action in nextAction)
                     {
-                        var action=nextAction[i];
-                        SearchNode item=new SearchNode(action,0.0F,false);
-                        var child=thisTreeNode.AddChild(item);
-                        getNextState(ref state,action);
-                        float _v=Search(child,ref state,alpha,beta);
-                        getLastState(ref state,action);
-                        v=MathF.Max(v,_v);
-                        alpha=MathF.Max(v,alpha);
-                        if (alpha >= beta)
-                        {
-                            thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
-                            return alpha;
-                        }
+                        thisTreeNode.AddChild(new SearchNode(action,0.0F,false));
                     }
-
-                    thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
-                    return alpha;
                 }
+                foreach(var item in thisTreeNode.ChildNodes)
+                {
+                    getNextState(ref state,item.Value.Action);
+                    float _v=Search(item,ref state,alpha,beta);
+                    getLastState(ref state,item.Value.Action);
+                    v=MathF.Max(v,_v);
+                    alpha=MathF.Max(v,alpha);
+                    if (alpha >= beta)
+                    {
+                        thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,alpha,true);
+                        return alpha;
+                    }
+                }
+                thisTreeNode.Value = new SearchNode(thisTreeNode.Value.Action,v,true);
+                return v;
             }
             else
             {
-                if (!thisTreeNode.IsLeaf())
+                if (thisTreeNode.IsLeaf())
                 {
-                    float v=INF;
-                    foreach(var item in thisTreeNode.ChildNodes)
-                    {
-                        getNextState(ref state,item.Value.Action);
-                        float _v=Search(item,ref state,alpha,beta);
-                        getLastState(ref state,item.Value.Action);
-                        v=MathF.Min(v,_v);
-                        beta=MathF.Min(v,beta);
-                        if (alpha >= beta)
-                        {
-                            thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
-                            return beta;
-                        }
-                    }
-                    thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
-                    return beta;
-                }
-                else
-                {
-                    float v=INF;
                     var nextAction=getNextAction(state);
-                    
-                    for(int i = 0; i < nextAction.Length; i++)
+                    foreach(var action in nextAction)
                     {
-                        var action=nextAction[i];
-                        SearchNode item=new SearchNode(action,0.0F,true);
-                        var child=thisTreeNode.AddChild(item);
-                        getNextState(ref state,action);
-                        float _v=Search(child,ref state,alpha,beta);
-                        getLastState(ref state,action);
-                        v=MathF.Min(v,_v);
-                        beta=MathF.Min(v,beta);
-                        if (alpha >= beta)
-                        {
-                            thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
-                            return beta;
-                        }
+                        thisTreeNode.AddChild(new SearchNode(action,0.0F,true));
                     }
-                    thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
-                    return beta;
                 }
+                float v=INF;
+                foreach(var item in thisTreeNode.ChildNodes)
+                {
+                    getNextState(ref state,item.Value.Action);
+                    float _v=Search(item,ref state,alpha,beta);
+                    getLastState(ref state,item.Value.Action);
+                    v=MathF.Min(v,_v);
+                    beta=MathF.Min(v,beta);
+                    if (alpha >= beta)
+                    {
+                        thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,beta,false);
+                        return beta;
+                    }
+                }
+                thisTreeNode.Value=new SearchNode(thisTreeNode.Value.Action,v,false);
+                return v;
             }
         }
         /// <summary>
@@ -193,12 +161,25 @@ namespace Gobang
         /// <returns></returns>
         public Action GetAction()
         {
-            Search(SearchTreeRoot,ref RootState,-INF,INF);
-            TreeNode<SearchNode>? nodes=SearchTreeRoot.ChildNodes.MaxBy(t=>t.Value.Value);
-            if(nodes==null) throw new Exception("Can't find best action for unknow reason");
+            if (SearchTreeRoot.Value.IsMaxPlayer == true)
+            {
+                Search(SearchTreeRoot,ref RootState,-INF,INF);
+                TreeNode<SearchNode>? nodes=SearchTreeRoot.ChildNodes.MaxBy(t=>t.Value.Value);
+                if(nodes==null) throw new Exception("Can't find best action for unknow reason");
+                else
+                {
+                    return nodes.Value.Action;
+                }                
+            }
             else
             {
-                return nodes!.Value.Action;
+                Search(SearchTreeRoot,ref RootState,-INF,INF);
+                TreeNode<SearchNode>? nodes=SearchTreeRoot.ChildNodes.MinBy(t=>t.Value.Value);
+                if(nodes==null) throw new Exception("Can't find best action for unknow reason");
+                else
+                {
+                    return nodes.Value.Action;
+                }
             }
         }
     }

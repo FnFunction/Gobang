@@ -55,9 +55,25 @@ namespace Gobang
         public TreeNode<T> SetAsRoot()
         {
             depth=0;
-            isRoot=false;
+            isRoot=true;
             FatherNode=null;
+            foreach(var item in ChildNodes)
+            {
+                item.ResetDepth();
+            }
             return this;
+        }
+        public void ResetDepth()
+        {
+            if (!isRoot)
+            {
+                depth=FatherNode!.Depth+1;
+
+                foreach(var item in ChildNodes)
+                {
+                    item.ResetDepth();
+                }
+            }
         }
         public bool IsLeaf()
         {
@@ -77,6 +93,35 @@ namespace Gobang
             return 
                 (from item in ChildNodes
                  select item.Value).ToList();
+        }
+        public void AddChild(params T[] values)
+        {
+            foreach(var item in values)
+            {
+                AddChild(item);
+            }
+        }
+        public override string ToString()
+        {
+            return $" TreeNode: Value:{Value},Depth:{depth},ChildNum:{ChildNodes.Count} ";
+        }
+        public void ShowTree()
+        {
+            ShowTree("");
+        }
+        private void ShowTree(string prefix)
+        {
+            Console.WriteLine(ToString());
+            if (!IsLeaf())
+            {
+                for(int i = 0; i < ChildNodes.Count - 1; i++)
+                {
+                    Console.Write(prefix+"   ├──");
+                    ChildNodes[i].ShowTree(prefix+"   |  ");
+                }
+                Console.Write(prefix+"   └──");
+                ChildNodes[ChildNodes.Count - 1].ShowTree(prefix+"      ");
+            }
         }
     }
 }

@@ -26,7 +26,7 @@ namespace Gobang
         /// <summary>
         /// 每回合搜索的状态数
         /// </summary>
-        public int SearchSize=12;
+        public int SearchSize=14;
         /// <summary>
         /// 参数
         /// </summary>
@@ -37,7 +37,6 @@ namespace Gobang
             MaxPlayer=maxPlayer;
             MinPlayer=minPlayer;
             Parameters=new ABparameters(path);
-            Parameters.ImportData(path);
             Parameters.Init(MaxPlayer,MinPlayer);
             MaxDepth=depth;
             alphaBetaSearchTree=new AlphaBetaSearchTree<GobangState, GobangAction>(
@@ -193,83 +192,92 @@ namespace Gobang
         /// <param name="lastPlaceJ">上一步j</param>
         /// <param name="boards">输出变量:下一步(经过剪切)</param>
         /// <returns></returns>
-        public GobangAction[] GetNextActions(
-            in GobangState state
-        )
+        public GobangAction[] GetNextActions(in GobangState state)
         {
-            var color=state.color;
-            var boards=new List<(int LastPlaceI, int LastPlaceJ, float Weight)>();
-            if (color == MaxPlayer)
+            var board = state.board;
+
+            // 合并 Max/Min 分支：只有一个模板集合不同
+            var templates = state.color == MaxPlayer
+                ? Parameters.MaxPlayerBoardTemplate
+                : Parameters.MinPlayerBoardTemplate;
+
+            // 1) 用栈上 Span，避免 float[,] 堆分配与二维索引
+            Span<float> valueBoard = stackalloc float[169];
+            valueBoard.Clear();
+
+            const int ANY = -10;
+
+            // 2) 内联 MatrixMatch + MatrixAdd，消除委托调用
+            foreach (var item in templates)
             {
-                float[,] valueBoard=new float[13,13];
-                foreach(var item in Parameters.MaxPlayerBoardTemplate)
+                var pattern = item.Pattern;
+                var values  = item.Value;
+                int pi = pattern.GetLength(0);
+                int pj = pattern.GetLength(1);
+                int iMax = 13 - pi;
+                int jMax = 13 - pj;
+
+                for (int I = 0; I <= iMax; I++)
                 {
-                    var Imax=13-item.Pattern.GetLength(0);
-                    var Jmax=13-item.Pattern.GetLength(1);
-                    var pattern=item.Pattern;
-                    var value=item.Value;
-                    for(int I = 0; I < Imax; I++)
+                    for (int J = 0; J <= jMax; J++)
                     {
-                        for(int J = 0; J < Jmax; J++)
+                        bool matched = true;
+                        for (int i = 0; i < pi; i++)
                         {
-                            if (MathPlus.MatrixMatch(pattern, state.board, I, J, Parameters.comparison))
+                            int boardRow = I + i;
+                            for (int j = 0; j < pj; j++)
                             {
-                                MathPlus.MatrixAdd(ref valueBoard,value,I,J);
+                                int pv = pattern[i, j];
+                                // 与原 Compare 等价，但去掉委托
+                                if (pv != ANY && board[boardRow, J + j] != pv)
+                                {
+                                    matched = false;
+                                    break;
+                                }
                             }
+                            if (!matched) break;
+                        }
+                        if (!matched) continue;
+
+                        for (int i = 0; i < pi; i++)
+                        {
+                            int idx = (I + i) * 13 + J;
+                            for (int j = 0; j < pj; j++)
+                                valueBoard[idx + j] += values[i, j];
                         }
                     }
                 }
-                for(int i = 0; i < 13; i++)
-                {
-                    for(int j = 0; j < 13; j++)
-                    {
-                        if(state.board[i,j]==0)
-                        {
-                            boards.Add((i,j,valueBoard[i,j]*ChooseRate+
-                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,state.lastPlaceI,j,state.lastPlaceJ))));
-                        }
-                    }
-                }         
             }
-            else
+
+            // 3) 收集候选（预分配容量），用 int 距离代替 float 曼哈顿距离
+            int lastI = state.lastPlaceI;
+            int lastJ = state.lastPlaceJ;
+            float chooseRate = ChooseRate;
+            float otherRate  = 1f - chooseRate;
+
+            int total = 0;
+            for (int i = 0; i < 13; i++)
+                for (int j = 0; j < 13; j++)
+                    if (board[i, j] == 0) total++;
+
+            var candidates = new (int I, int J, float W)[total];
+            int c = 0;
+            for (int i = 0; i < 13; i++)
             {
-                float[,] valueBoard=new float[13,13];
-                foreach(var item in Parameters.MinPlayerBoardTemplate)
+                for (int j = 0; j < 13; j++)
                 {
-                    var Imax=13-item.Pattern.GetLength(0);
-                    var Jmax=13-item.Pattern.GetLength(1);
-                    var pattern=item.Pattern;
-                    var value=item.Value;
-                    for(int I = 0; I < Imax; I++)
-                    {
-                        for(int J = 0; J < Jmax; J++)
-                        {
-                            if (MathPlus.MatrixMatch(pattern, state.board, I, J, Parameters.comparison))
-                            {
-                                MathPlus.MatrixAdd(ref valueBoard,value,I,J);
-                            }
-                        }
-                    }
-                }
-                
-                for(int i = 0; i < 13; i++)
-                {
-                    for(int j = 0; j < 13; j++)
-                    {
-                        if(state.board[i,j]==0)
-                        {
-                            boards.Add((i,j,valueBoard[i,j]*ChooseRate+
-                            (1-ChooseRate)*(-MathPlus.ManhattanDistance(i,state.lastPlaceI,j,state.lastPlaceJ))));
-                        }
-                    }
+                    if (board[i, j] != 0) continue;
+                    int dist = Math.Abs(i - lastI) + Math.Abs(j - lastJ);
+                    candidates[c++] = (i, j, valueBoard[i * 13 + j] * chooseRate - otherRate * dist);
                 }
             }
-            boards.Sort((x,y)=>y.Weight.CompareTo(x.Weight)); 
-            GobangAction[] actions=new GobangAction[Math.Min(boards.Count,SearchSize)];
-            for(int i = 0; i < Math.Min(boards.Count, SearchSize); i++)
-            {
-                actions[i]=new GobangAction((boards[i].LastPlaceI,boards[i].LastPlaceJ));
-            }
+
+            // 4) 排序后截取 top-N
+            Array.Sort(candidates, static (a, b) => b.W.CompareTo(a.W));
+            int n = Math.Min(total, SearchSize);
+            var actions = new GobangAction[n];
+            for (int i = 0; i < n; i++)
+                actions[i] = new GobangAction((candidates[i].I, candidates[i].J));
             return actions;
         }
     }
@@ -313,19 +321,41 @@ namespace Gobang
                 board[i,j]=value;
             }
         }
-        public static void GetNextBoard(in GobangState state,GobangAction action)
+        public static void GetNextBoard(ref GobangState state,GobangAction action)
         {
             state[action.I,action.J]=state.color;
             state.steps.Add((action.I,action.J));
             (state.lastPlaceI,state.lastPlaceJ)=state.steps[state.steps.Count-1];
             state.color=-state.color;
         }
-        public static void GetLastBoard(in GobangState state,GobangAction action)
+        public static void GetLastBoard(ref GobangState state,GobangAction action)
         {
+            if(state.steps.Count==0)    throw new Exception($"Try to find the last step of the first step!State{state.ToString}");
             state[action.I,action.J]=0;
             state.steps.RemoveAt(state.steps.Count-1);
             (state.lastPlaceI,state.lastPlaceJ)=state.steps[state.steps.Count-1];
             state.color=-state.color;
+        }
+        public override string ToString()
+        {
+            string s=$"lastPlaceI:{lastPlaceI}\nlastPlaceJ:{lastPlaceJ}\n";
+            s+=$"steps:\n";
+            foreach(var item in steps)
+            {
+                s=s+item.ToString()+" ";
+            }
+            s+="\nboard:\n";
+            for(int i = 0; i < 13; i++)
+            {
+                for(int j = 0; j < 13; j++)
+                {
+                    s+=$"{board[i,j]} ";
+                }
+                s+="\n";
+            }
+            return s;
+
+
         }
     }
     public class GobangAction
@@ -386,7 +416,7 @@ namespace Gobang
 
         public override int GetHashCode()
         {
-            throw new NotImplementedException();
+            return HashCode.Combine(I, J);
         }
     }
     public class ABparameters
@@ -443,8 +473,8 @@ namespace Gobang
             {
                 for(int j = 0; j < ValueTemplate[i].Pattern.Length; j++)
                 {
-                    ValueTemplate[i].Pattern[j]= ValueTemplate[i].Pattern[j]==0?0:
-                            (ValueTemplate[i].Pattern[j]==1?maxPlayer:minPlayer);
+                    if(ValueTemplate[i].Pattern[j]==1)  ValueTemplate[i].Pattern[j]=maxPlayer;
+                    else if(ValueTemplate[i].Pattern[j]==-1)  ValueTemplate[i].Pattern[j]=minPlayer;
                 }
             }
             for(int t=0;t < MaxPlayerBoardTemplate.Count; t++)
@@ -454,7 +484,7 @@ namespace Gobang
                     for(int j = 0; j < MaxPlayerBoardTemplate[t].Pattern.GetLength(1); j++)
                     {
                         if(MaxPlayerBoardTemplate[t].Pattern[i,j]==1)   MaxPlayerBoardTemplate[t].Pattern[i,j]=maxPlayer;
-                        if(MaxPlayerBoardTemplate[t].Pattern[i,j]==-1)  MaxPlayerBoardTemplate[t].Pattern[i,j]=minPlayer;
+                        else if(MaxPlayerBoardTemplate[t].Pattern[i,j]==-1)  MaxPlayerBoardTemplate[t].Pattern[i,j]=minPlayer;
                     }
                 }
             }
@@ -465,7 +495,7 @@ namespace Gobang
                     for(int j = 0; j < MinPlayerBoardTemplate[t].Pattern.GetLength(1); j++)
                     {
                         if(MinPlayerBoardTemplate[t].Pattern[i,j]==1)   MinPlayerBoardTemplate[t].Pattern[i,j]=maxPlayer;
-                        if(MinPlayerBoardTemplate[t].Pattern[i,j]==-1)  MinPlayerBoardTemplate[t].Pattern[i,j]=minPlayer;
+                        else if(MinPlayerBoardTemplate[t].Pattern[i,j]==-1)  MinPlayerBoardTemplate[t].Pattern[i,j]=minPlayer;
                     }
                 }
             }

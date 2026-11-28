@@ -63,10 +63,12 @@ namespace Gobang
             {
                 if (gobang.board[gobang.lastPlaceI, gobang.lastPlaceJ] == AiPlayer)
                 {
+                    gobang.ShowBoard();
                     Console.WriteLine("AI方获胜");
                 }
                 else
                 {
+                    gobang.ShowBoard();
                     Console.WriteLine("人类方获胜");
                 }
             }
