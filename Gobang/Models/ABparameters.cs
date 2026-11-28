@@ -14,16 +14,25 @@ using Gobang.Infrastructure.Serialization;
 
 namespace Gobang.Models
 {
+    /// <summary>
+    /// 值匹配模板类
+    /// </summary>
     public class ValueTemplateItem
     {
         public required int[] Pattern { get; set; }
         public float Value { get; set; }
     }
+    /// <summary>
+    /// 棋局匹配模板类
+    /// </summary>
     public class BoardTemplateItem
     {
         public required int[,] Pattern{get;set;}
         public required float[,] Value{get;set;}
     }
+    /// <summary>
+    /// Gobang.AI.AlphaBetaAlgorithm对应的参数
+    /// </summary>
     public class ABparameters
     {
         public List<ValueTemplateItem> ValueTemplate{get;set;}

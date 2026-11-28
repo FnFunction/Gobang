@@ -8,13 +8,38 @@ using ICSharpCode.SharpZipLib.Zip;
 
 namespace Gobang.Core
 {
+    /// <summary>
+    /// 棋局类
+    /// 注意:默认先手为1(X),后手为-1(O)
+    /// </summary>
     public class Gobang
     {
+        /// <summary>
+        /// 棋盘
+        /// </summary>
         public int[,] board=new int[13,13];
+        /// <summary>
+        /// 现在玩家
+        /// </summary>
         public int NowPLayer=1;
+        /// <summary>
+        /// 棋局是否结束
+        /// </summary>
         public bool isEnd=false;
+        /// <summary>
+        /// 上一步位置
+        /// </summary>
         public int lastPlaceI=-1,lastPlaceJ=-1;
+        /// <summary>
+        /// 每一步
+        /// </summary>
         public List<(int i,int j)> steps=new List<(int i, int j)>();
+        /// <summary>
+        /// 在棋盘(i,j)位置放置棋子,并返回是否成功
+        /// </summary>
+        /// <param name="r">棋子的行</param>
+        /// <param name="c">棋子的列</param>
+        /// <returns>是否放置成功</returns>
         public bool Place(int r,int c)
         {
             if(IsEnd())return false;
@@ -27,6 +52,10 @@ namespace Gobang.Core
             lastPlaceJ=c;
             return true;
         }
+        /// <summary>
+        /// 判断棋局是否结束
+        /// </summary>
+        /// <returns>是否结束</returns>
         public bool IsEnd()
         {
             if(lastPlaceI==-1||lastPlaceJ==-1)  return false;
@@ -88,6 +117,9 @@ namespace Gobang.Core
             if(sum>=5)  return true;
             return false;
         }
+        /// <summary>
+        /// 输出棋盘
+        /// </summary>
         public void ShowBoard()
         {
             Console.Clear();
@@ -136,11 +168,24 @@ namespace Gobang.Core
                 return board;
             }
         }
+        /// <summary>
+        /// 判断(x,y)是否在棋盘上
+        /// </summary>
+        /// <param name="x">行</param>
+        /// <param name="y">列</param>
+        /// <returns>是否在棋盘上</returns>
         static public bool OnBoard(int x,int y)
         {
             if(x<0||x>=13||y<0||y>=13)  return false;
             return true;
         }
+        /// <summary>
+        /// 静态的棋局终止判断函数
+        /// </summary>
+        /// <param name="board">棋盘</param>
+        /// <param name="lastPlaceI">上一步行坐标</param>
+        /// <param name="lastPlaceJ">上一步列坐标</param>
+        /// <returns></returns>
         static public bool IsEnd(int[,] board,int lastPlaceI,int lastPlaceJ)
         {
             if(lastPlaceI==-1||lastPlaceJ==-1)  return false;

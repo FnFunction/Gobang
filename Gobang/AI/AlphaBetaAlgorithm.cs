@@ -14,25 +14,34 @@ using Gobang.Models;
 
 namespace Gobang.AI
 {
-    
+    /// <summary>
+    /// alpha-beta剪枝搜索算法
+    /// 其中:局面评估函数采用的是:
+    ///         棋面所有的横纵斜切片与一维模板匹配并打分
+    ///     获取下一回合动作采用的是:
+    ///         以:棋面所有状态与二维模板匹配并打分 和 到平均坐标曼哈顿距离的相反数 的加权平均为评估函数
+    ///         评估可落子位置的值并排序与剪切
+    /// </summary>
     public class AlphaBetaAlgorithm
     {
         const float INF = 5000000F;
         public int MaxPlayer,MinPlayer;
+        /// <summary>
+        /// 表示在GetNextActions中两种落子价值函数的选择率
+        /// 越接近0表示越侧重与平均落子位置的曼哈顿距离
+        /// </summary>
         public float ChooseRate=0.9F;
         public int MaxDepth;
-        public int CutNum=0;
-        public int NodeNum=0;
         /// <summary>
         /// 每回合搜索的状态数
         /// </summary>
         public int SearchSize=14;
         /// <summary>
-        /// 参数
+        /// 参数类
         /// </summary>
         public ABparameters Parameters;
         public AlphaBetaSearchTree<GobangState,GobangAction> alphaBetaSearchTree;
-        public AlphaBetaAlgorithm(int maxPlayer,int minPlayer,string path,int depth)
+        public AlphaBetaAlgorithm(int maxPlayer,int minPlayer,string path,int depth,int SearchSize)
         {
             MaxPlayer=maxPlayer;
             MinPlayer=minPlayer;
@@ -44,18 +53,12 @@ namespace Gobang.AI
                 GetNextActions,V, IsEnd, new GobangState(),MaxPlayer==1
                 ,new GobangAction(),INF:INF
             );
-        }
-        public void Init(int maxPlayer,int minPlayer,string path)
-        {
-            MaxPlayer=maxPlayer;
-            MinPlayer=minPlayer;
-            Parameters=new ABparameters(path);
-            Parameters.Init(MaxPlayer,MinPlayer);
+            this.SearchSize=SearchSize;
         }
         /// <summary>
         /// 对于maxPlayer的价值函数
         /// </summary>
-        /// <param name="board">本轮棋盘状态</param>
+        /// <param name="gobangState">本轮状态</param>
         /// <returns>对max玩家的V值</returns>
         public float V(in GobangState gobangState)
         {
@@ -169,45 +172,42 @@ namespace Gobang.AI
             return Core.Gobang.IsEnd(gobangState.board,gobangState.lastPlaceI,gobangState.lastPlaceJ);
         }
         /// <summary>
-        /// 计算最优解
+        /// 计算结果并选择
         /// </summary>
-        /// <param name="gobang">局面状态</param>
-        /// <returns></returns>
+        /// <returns>选择的落子位置</returns>
         public (int,int) Calculate()
         {
             var action=alphaBetaSearchTree.GetAction();
             alphaBetaSearchTree.Select(action);
             return (action.I,action.J);
         }
+        /// <summary>
+        /// 导入一步
+        /// </summary>
+        /// <param name="step">落子位置</param>
         public void InputStep((int I,int J) step)
         {
             alphaBetaSearchTree.Select(new GobangAction(step));
         }
         
         /// <summary>
-        /// 获取本回合下一回合所有可能状态
+        /// 获取本回合下一回合所有可能落子位置并按算法赋值剪枝和降序排列
         /// </summary>
-        /// <param name="board">本回合棋盘</param>
-        /// <param name="lastPlaceI">上一步i</param>
-        /// <param name="lastPlaceJ">上一步j</param>
-        /// <param name="boards">输出变量:下一步(经过剪切)</param>
+        /// <param name="state">本回合状态</param>
         /// <returns></returns>
         public GobangAction[] GetNextActions(in GobangState state)
         {
             var board = state.board;
 
-            // 合并 Max/Min 分支：只有一个模板集合不同
             var templates = state.color == MaxPlayer
                 ? Parameters.MaxPlayerBoardTemplate
                 : Parameters.MinPlayerBoardTemplate;
 
-            // 1) 用栈上 Span，避免 float[,] 堆分配与二维索引
             Span<float> valueBoard = stackalloc float[169];
             valueBoard.Clear();
 
             const int ANY = -10;
 
-            // 2) 内联 MatrixMatch + MatrixAdd，消除委托调用
             foreach (var item in templates)
             {
                 var pattern = item.Pattern;
@@ -228,7 +228,6 @@ namespace Gobang.AI
                             for (int j = 0; j < pj; j++)
                             {
                                 int pv = pattern[i, j];
-                                // 与原 Compare 等价，但去掉委托
                                 if (pv != ANY && board[boardRow, J + j] != pv)
                                 {
                                     matched = false;
@@ -249,7 +248,6 @@ namespace Gobang.AI
                 }
             }
 
-            // 3) 收集候选（预分配容量），用 int 距离代替 float 曼哈顿距离
             int lastI = state.lastPlaceI;
             int lastJ = state.lastPlaceJ;
             float chooseRate = ChooseRate;
@@ -271,8 +269,6 @@ namespace Gobang.AI
                     candidates[c++] = (i, j, valueBoard[i * 13 + j] * chooseRate - otherRate * dist);
                 }
             }
-
-            // 4) 排序后截取 top-N
             Array.Sort(candidates, static (a, b) => b.W.CompareTo(a.W));
             int n = Math.Min(total, SearchSize);
             var actions = new GobangAction[n];

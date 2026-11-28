@@ -13,6 +13,9 @@ using Google.Protobuf.WellKnownTypes;
 
 namespace Gobang.Models
 {
+    /// <summary>
+    /// 状态类
+    /// </summary>
     public class GobangState
     {
         public int[,] board=new int[13,13];
@@ -24,7 +27,7 @@ namespace Gobang.Models
             lastPlaceJ=-1;
             steps=new List<(int I, int J)>();
         }
-        public GobangState(Gobang gobang)
+        public GobangState(Core.Gobang gobang)
         {
             board=(int[,])gobang.board.Clone();
             color=gobang.NowPLayer;

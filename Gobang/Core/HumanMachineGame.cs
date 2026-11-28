@@ -6,14 +6,45 @@ using System.Threading.Tasks;
 
 namespace Gobang.Core
 {
+    /// <summary>
+    /// 人机对弈的基类
+    /// 注意:机器方走子是基于其自身储存的棋局信息而非本类中的
+    /// </summary>
     public class HumanMachineGame
     {
+        /// <summary>
+        /// (机器方)基于其储存的棋局计算其走法,并走该步
+        /// </summary>
+        /// <returns>返回走法的(行,列)坐标</returns>
         public delegate (int,int) Calculate();
+        /// <summary>
+        /// (机器方)将某一步位置加入到其储存的棋局中
+        /// </summary>
+        /// <param name="step">位置</param>
         public delegate void InputStep((int,int) step);
-        Calculate AiCalculate;
-        InputStep AiInputStep;
-        public Gobang gobang=new Gobang();
+        /// <summary>
+        /// 见Calculate
+        /// </summary>
+        private Calculate AiCalculate;
+        /// <summary>
+        /// 见InputStep
+        /// </summary>
+        private InputStep AiInputStep;
+        /// <summary>
+        /// 棋局
+        /// </summary>
+        private Gobang gobang=new Gobang();
+        /// <summary>
+        /// 人类,机器玩家所执棋子(1:先手,-1:后手)
+        /// </summary>
         public int HumanPlayer,AiPlayer;
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        /// <param name="humanPlayer"></param>
+        /// <param name="aiPlayer"></param>
+        /// <param name="aiCalculate"></param>
+        /// <param name="inputStep"></param>
         public HumanMachineGame(int humanPlayer,int aiPlayer,Calculate aiCalculate,InputStep inputStep)
         {
             HumanPlayer=humanPlayer;
@@ -21,7 +52,10 @@ namespace Gobang.Core
             AiCalculate=aiCalculate;
             AiInputStep=inputStep;
         }
-        public void Play()
+        /// <summary>
+        /// 对弈函数
+        /// </summary>
+        public virtual void Play()
         {
             while (!gobang.IsEnd())
             {

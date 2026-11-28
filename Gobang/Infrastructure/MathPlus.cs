@@ -10,6 +10,14 @@ namespace Gobang.Infrastructure
 {
     public static class MathPlus
     {
+        /// <summary>
+        /// 两点间曼哈顿距离
+        /// </summary>
+        /// <param name="x1">坐标1横坐标</param>
+        /// <param name="x2">坐标2横坐标</param>
+        /// <param name="y1">坐标1纵坐标</param>
+        /// <param name="y2">坐标2纵坐标</param>
+        /// <returns></returns>
         static public float ManhattanDistance(float x1,float x2,float y1,float y2)
         {
             return System.MathF.Abs(x1-x2)+System.MathF.Abs(y1-y2);
@@ -57,9 +65,9 @@ namespace Gobang.Infrastructure
         /// a从index开始的子数组是否与b相同
         /// </summary>
         /// <typeparam name="T"></typeparam>
-        /// <param name="a"></param>
-        /// <param name="b"></param>
-        /// <param name="index"></param>
+        /// <param name="a">被比较数列</param>
+        /// <param name="b">用于比较的数列</param>
+        /// <param name="index">起始索引</param>
         /// <returns></returns>
         static public bool ListMatch<T>(List<T> a,List<T> b,int index)where T:IComparisonOperators<T,T,bool>
         {

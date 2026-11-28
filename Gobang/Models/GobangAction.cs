@@ -13,6 +13,9 @@ using Google.Protobuf.WellKnownTypes;
 
 namespace Gobang.Models
 {
+    /// <summary>
+    /// 动作类
+    /// </summary>
     public class GobangAction
         :IEqualityOperators<GobangAction, GobangAction, bool>, IEquatable<GobangAction>
     {

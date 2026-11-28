@@ -88,7 +88,6 @@ namespace Gobang.AI
         /// <summary>
         /// 
         /// </summary>
-        /// <param name="path">本步搜索树路径</param>
         /// <param name="state">本步状态</param>
         /// <param name="alpha">Alpha</param>
         /// <param name="beta">Beta</param>
