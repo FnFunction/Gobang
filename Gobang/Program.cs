@@ -1,5 +1,8 @@
 ﻿using System;
 using System.Resources;
+using Gobang.AI;
+using Gobang.Core;
+
 namespace Gobang
 {
     public class MainClass

@@ -5,7 +5,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using Google.Protobuf.WellKnownTypes;
 
-namespace Gobang
+namespace Gobang.Infrastructure.DataStructures
 {
     public class TreeNode<T> where T:new()
     {

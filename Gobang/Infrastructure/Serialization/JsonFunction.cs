@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-namespace Gobang
+namespace Gobang.Infrastructure.Serialization
 {
     public class Int2DArrayConverter : JsonConverter<int[,]>
     {

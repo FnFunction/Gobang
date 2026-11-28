@@ -5,8 +5,9 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Tensorboard;
+using Gobang.Infrastructure.DataStructures;
 
-namespace Gobang
+namespace Gobang.AI
 {
     /// <summary>
     /// alpha-beta剪枝搜索算法实现
